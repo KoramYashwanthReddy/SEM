@@ -81,6 +81,12 @@ public class ExamAttempt {
     private LocalDateTime updatedAt;
     private String grade;
 
+    @Column(name = "attempt_proof_url", length = 255)
+    private String attemptProofUrl;
+
+    @Column(name = "registration_proof_url", length = 255)
+    private String registrationProofUrl;
+
     // ================= RELATIONSHIPS =================
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -401,5 +407,21 @@ public class ExamAttempt {
 
     public void setGrade(String grade) {
         this.grade = grade;
+    }
+
+    public String getAttemptProofUrl() {
+        return attemptProofUrl;
+    }
+
+    public void setAttemptProofUrl(String attemptProofUrl) {
+        this.attemptProofUrl = attemptProofUrl;
+    }
+
+    public String getRegistrationProofUrl() {
+        return registrationProofUrl;
+    }
+
+    public void setRegistrationProofUrl(String registrationProofUrl) {
+        this.registrationProofUrl = registrationProofUrl;
     }
 }

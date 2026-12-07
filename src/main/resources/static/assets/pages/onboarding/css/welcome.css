@@ -3,14 +3,14 @@
    Synced with Landing Page Atmosphere & Scaling
    ════════════════════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
   --nav-height: 80px;
 }
 
 body {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   background-color: var(--bg-primary);
   background-image: var(--bg-gradient) !important;
   color: var(--text-primary);
@@ -65,8 +65,8 @@ body {
 }
 
 .logo-group { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
-.logo-badge { background: var(--gradient-accent); color: #fff; font-weight: 800; padding: 5px 12px; border-radius: 9px; font-size: 11px; font-family: 'Syne'; letter-spacing: 0.05em; }
-.logo-text { font-family: 'Syne'; font-weight: 800; font-size: 18px; color: var(--text-primary); letter-spacing: -0.01em; white-space: nowrap; }
+.logo-badge { background: var(--gradient-accent); color: #fff; font-weight: 800; padding: 5px 12px; border-radius: 9px; font-size: 11px; font-family: 'Inter'; letter-spacing: 0.05em; }
+.logo-text { font-family: 'Inter'; font-weight: 800; font-size: 18px; color: var(--text-primary); letter-spacing: -0.01em; white-space: nowrap; }
 
 .theme-controls { 
   display: flex; 
@@ -136,7 +136,7 @@ body {
 .onboard-main::after { content: ''; position: absolute; top: 15%; right: 0; bottom: 15%; width: 1px; background: linear-gradient(transparent, var(--border-subtle), transparent); }
 
 .onboard-title {
-  font-family: 'Syne'; font-size: clamp(2rem, 5vw, 3rem); font-weight: 800;
+  font-family: 'Inter'; font-size: clamp(2rem, 5vw, 3rem); font-weight: 800;
   letter-spacing: -0.04em; line-height: 1.05; margin-bottom: 24px;
 }
 
@@ -155,7 +155,7 @@ body {
 
 /* SIDE: CAPABILITIES */
 .onboard-side { padding: 64px 40px; background: var(--border-subtle); display: flex; flex-direction: column; }
-.module-header { font-family: 'Syne'; color: var(--text-tertiary); font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 32px; }
+.module-header { font-family: 'Inter'; color: var(--text-tertiary); font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 32px; }
 .module-stack { display: flex; flex-direction: column; gap: 14px; }
 
 .onboard-card {
@@ -172,7 +172,7 @@ body {
 .bg-marquee {
   position: absolute; bottom: 10%; width: 100%; z-index: -1; opacity: 0.05; pointer-events: none;
 }
-.marquee-row { font-family: 'Syne'; font-size: 6vw; font-weight: 800; color: transparent; -webkit-text-stroke: 1px var(--text-primary); white-space: nowrap; animation: marquee 100s linear infinite; }
+.marquee-row { font-family: 'Inter'; font-size: 6vw; font-weight: 800; color: transparent; -webkit-text-stroke: 1px var(--text-primary); white-space: nowrap; animation: marquee 100s linear infinite; }
 @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 
 @media (max-width: 1024px) {

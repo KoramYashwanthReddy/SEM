@@ -718,6 +718,62 @@ public class AdminService {
         return stats;
     }
 
+    // ================= STUDENT PROFILE =================
+
+    public Map<String, Object> getStudentProfile(Long studentId) {
+        User student = getUser(studentId);
+
+        if (student.getRole() != Role.STUDENT) {
+            throw new RuntimeException("User is not a student");
+        }
+
+        List<ExamAttempt> allAttempts = attemptRepository.findByStudentId(studentId);
+
+        // All non-cancelled attempts count as "attempted"
+        int examsAttempted = (int) allAttempts.stream()
+                .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                .count();
+
+        // For score metrics, use attempts that have scoring data
+        List<Double> scores = allAttempts.stream()
+                .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                .map(a -> {
+                    // Prefer stored percentage, otherwise compute from marks
+                    if (a.getPercentage() != null) return a.getPercentage();
+                    if (a.getObtainedMarks() != null && a.getTotalMarks() != null && a.getTotalMarks() > 0) {
+                        return (a.getObtainedMarks() * 100.0) / a.getTotalMarks();
+                    }
+                    return null;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        double avgScore = scores.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+
+        long passCount = scores.stream().filter(p -> p >= 60).count();
+        double passRate = scores.isEmpty() ? 0.0 : (passCount * 100.0) / scores.size();
+
+        double highestScore = scores.stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
+        double lowestScore = scores.stream().mapToDouble(Double::doubleValue).min().orElse(0.0);
+
+        // Last login: most recent attempt start time across ALL attempts
+        String lastLogin = allAttempts.stream()
+                .map(ExamAttempt::getStartTime)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .map(Object::toString)
+                .orElse(student.getUpdatedAt() != null ? student.getUpdatedAt().toString() : "Never");
+
+        Map<String, Object> profile = new LinkedHashMap<>(toUserSummary(student));
+        profile.put("examsAttempted", examsAttempted);
+        profile.put("avgScore", Math.round(avgScore));
+        profile.put("passRate", Math.round(passRate));
+        profile.put("highestScore", Math.round(highestScore));
+        profile.put("lowestScore", Math.round(lowestScore));
+        profile.put("lastLogin", lastLogin);
+        return profile;
+    }
+
     // ================= HELPER =================
 
     private ExamAttempt getAttempt(Long attemptId) {
@@ -793,6 +849,8 @@ public class AdminService {
         map.put("browserInfo", attempt.getBrowserInfo());
         map.put("createdAt", attempt.getCreatedAt());
         map.put("updatedAt", attempt.getUpdatedAt());
+        map.put("attemptProofUrl", attempt.getAttemptProofUrl());
+        map.put("registrationProofUrl", attempt.getRegistrationProofUrl());
         return map;
     }
 

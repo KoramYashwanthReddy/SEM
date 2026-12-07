@@ -23,13 +23,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <div class="brand-logo-box">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-          </div>
-          <div class="brand-title-group">
-            <span class="brand-name">SEM</span>
-            <span class="brand-sub">Smart Exam Monitor</span>
-          </div>
+          <span class="brand-name">SEM</span>
         </div>
         <button id="toggle-sidebar" class="icon-btn sidebar-toggle" type="button" aria-label="Toggle sidebar">
           <span class="svg-icon" data-icon="collapse"></span>
@@ -49,15 +43,8 @@
             data-icon="leaderboard"></span><span>Leaderboard</span></button>
         <button class="nav-link" data-section="analytics" title="Analytics"><span class="nav-icon"
             data-icon="analytics"></span><span>Analytics</span></button>
-        <button class="nav-link" data-section="notifications" title="Notifications">
-          <span class="nav-icon" data-icon="bell"></span>
-          <span>Notifications</span>
-          <span class="nav-badge" id="notifNavCount">0</span>
-        </button>
         <button class="nav-link" data-section="schedule" title="Schedule"><span class="nav-icon"
             data-icon="calendar"></span><span>Schedule</span></button>
-        <button class="nav-link" data-section="proctoring" title="Proctoring Status"><span class="nav-icon"
-            data-icon="shield"></span><span>Proctoring Status</span></button>
         <button class="nav-link" data-section="help-support" title="Help &amp; Support"><span class="nav-icon"
             data-icon="help"></span><span>Help &amp; Support</span></button>
         <button class="nav-link logout" id="logoutBtn" type="button" title="Logout"><span class="nav-icon"
@@ -85,21 +72,19 @@
             <span></span>
             <span></span>
           </button>
-          <div class="topbar-brand">
-            <span class="topbar-kicker">Project Alpha</span>
-            <span class="topbar-divider" aria-hidden="true"></span>
-            <span class="topbar-title">Student Dashboard</span>
+          <div class="top-search-shell">
+            <label class="search-wrap top-search" aria-label="Search dashboard data">
+              <span class="search-icon svg-icon" data-icon="search"></span>
+              <input id="top-nav-search" type="text" placeholder="Search exams, results, certificates..."
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <div id="topSearchResults" class="top-search-results hidden" role="listbox" aria-label="Search results"></div>
           </div>
         </div>
 
         <div class="nav-right">
-          <label class="search-wrap top-search" aria-label="Search dashboard data">
-            <span class="search-icon svg-icon" data-icon="search"></span>
-            <input id="top-nav-search" type="text" placeholder="Search exams, results, certificates..."
-              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-          </label>
           <div class="live-pill"><span class="dot"></span><span id="liveClock">LIVE</span></div>
-          <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme modes">
+          <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme modes" style="display: none !important;">
             <button type="button" class="theme-toggle-btn" data-theme-mode="light"><span class="svg-icon"
                 data-icon="sun"></span><span>Light</span></button>
             <button type="button" class="theme-toggle-btn" data-theme-mode="system"><span class="svg-icon"
@@ -110,6 +95,9 @@
           <button id="notifBtn" class="notification-trigger" type="button" aria-label="Notifications">
             <span class="svg-icon" data-icon="bell"></span>
             <span class="n-count" id="notifCount">3</span>
+          </button>
+          <button id="topSettingsBtn" class="notification-trigger settings-trigger" type="button" aria-label="Settings" title="Settings">
+            <span class="svg-icon" data-icon="settings"></span>
           </button>
           <div class="profile-dd" id="profileDd">
             <button id="profileMenuBtn" class="profile-btn" type="button" aria-haspopup="true" aria-expanded="false">
@@ -170,11 +158,6 @@
               <h1 class="dash-welcome-title">Welcome back, <span id="dashWelcomeName" class="dash-welcome-accent">Student</span>! 👋</h1>
               <p class="dash-welcome-sub">Here's an overview of your academic performance and exam activity.</p>
             </div>
-            <div class="dash-welcome-right">
-              <button class="btn primary dash-review-btn" id="dashboardActionBtn" type="button">
-                <span class="svg-icon" data-icon="spark"></span>Review Progress
-              </button>
-            </div>
           </div>
 
           <!-- Stat Cards -->
@@ -190,7 +173,10 @@
                   <p class="dash-chart-sub">Your performance over the last 12 attempts</p>
                 </div>
               </div>
-              <div class="dash-chart-head-right">
+              <div class="dash-chart-head-right" style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" class="btn ghost small dash-refresh-btn" id="refreshDashboard" title="Refresh trend data">
+                  <span class="svg-icon" data-icon="refresh"></span>Refresh
+                </button>
                 <span class="dash-tag-pill" id="trendRange">
                   <span class="svg-icon" data-icon="calendar"></span>
                   Last 12 Attempts
@@ -798,36 +784,89 @@
           </article>
         </section>
 
-        <section id="settings" class="section">
-          <div class="section-head">
-            <div class="header-titles">
-              <h1 class="page-title">Account <span class="text-gradient">Settings</span></h1>
-              <p class="page-desc">UI-only settings panel matching the dashboard system language.</p>
+        <div class="modal-backdrop hidden settings-modal-backdrop" id="settingsModal" aria-hidden="true">
+          <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+            <div class="settings-modal-container">
+              <!-- Sidebar Navigation -->
+              <aside class="settings-modal-sidebar">
+                <div class="settings-sidebar-header">
+                  <h3>Settings</h3>
+                </div>
+                <nav class="settings-sidebar-nav">
+                  <button type="button" class="settings-nav-btn active" data-settings-tab="general">
+                    <span class="svg-icon" data-icon="settings"></span>
+                    <span>General</span>
+                  </button>
+                  <button type="button" class="settings-nav-btn" data-settings-tab="appearance">
+                    <span class="svg-icon" data-icon="sun"></span>
+                    <span>Appearance</span>
+                  </button>
+                </nav>
+                <div class="settings-sidebar-footer">
+                  <div class="settings-user-card">
+                    <img id="settingsAvatar" class="settings-avatar" alt="Avatar">
+                    <div class="settings-user-info">
+                      <strong id="settingsName">Student</strong>
+                      <small id="settingsRole">Learner</small>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+              <!-- Content Area -->
+              <main class="settings-modal-content">
+                <header class="settings-content-header">
+                  <h2 id="settingsTabTitle">General</h2>
+                  <button class="settings-close-btn" id="settingsModalCloseBtn" type="button" aria-label="Close settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </header>
+
+                <div class="settings-tab-panel active" data-settings-panel="general">
+                  <div class="settings-section">
+                    <h4>Execution</h4>
+                    <p class="settings-section-desc">Configure follow-up notifications and reminders.</p>
+                    <div class="settings-option-card">
+                      <div class="option-details">
+                        <strong>Email Alerts</strong>
+                        <span>Receive reminders and exam status via email.</span>
+                      </div>
+                      <label class="toggle-row"><span class="toggle"><input type="checkbox" checked><span></span></span></label>
+                    </div>
+                    <div class="settings-option-card">
+                      <div class="option-details">
+                        <strong>Exam Reminders</strong>
+                        <span>Receive calendar invites and deadline notifications.</span>
+                      </div>
+                      <label class="toggle-row"><span class="toggle"><input type="checkbox" checked><span></span></span></label>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-tab-panel" data-settings-panel="appearance">
+                  <div class="settings-section">
+                    <h4>Display Preferences</h4>
+                    <p class="settings-section-desc">Theme and density settings for the dashboard.</p>
+                    <div class="settings-option-card">
+                      <div class="option-details">
+                        <strong>Compact Table Density</strong>
+                        <span>Display tables with high information density.</span>
+                      </div>
+                      <label class="toggle-row"><span class="toggle"><input type="checkbox"><span></span></span></label>
+                    </div>
+                    <div class="settings-option-card">
+                      <div class="option-details">
+                        <strong>High Contrast Focus</strong>
+                        <span>Increase element borders and line thickness.</span>
+                      </div>
+                      <label class="toggle-row"><span class="toggle"><input type="checkbox"><span></span></span></label>
+                    </div>
+                  </div>
+                </div>
+              </main>
             </div>
           </div>
-          <div class="split-grid settings-grid">
-            <article class="card setting-card">
-              <div class="card-head">
-                <h3>Notifications</h3><span class="tag success">Enabled</span>
-              </div>
-              <p class="card-copy">Email reminders, exam alerts, and certificate updates.</p>
-              <label class="toggle-row"><span>Email Alerts</span><span class="toggle"><input type="checkbox"
-                    checked><span></span></span></label>
-              <label class="toggle-row"><span>Exam Reminders</span><span class="toggle"><input type="checkbox"
-                    checked><span></span></span></label>
-            </article>
-            <article class="card setting-card">
-              <div class="card-head">
-                <h3>Display Preferences</h3><span class="tag neutral">Theme</span>
-              </div>
-              <p class="card-copy">Theme and density controls aligned with the existing enterprise shell.</p>
-              <label class="toggle-row"><span>Compact Table Density</span><span class="toggle"><input
-                    type="checkbox"><span></span></span></label>
-              <label class="toggle-row"><span>High Contrast Focus</span><span class="toggle"><input
-                    type="checkbox"><span></span></span></label>
-            </article>
-          </div>
-        </section>
+        </div>
 
         <section id="notifications" class="section">
           <div class="section-head">
@@ -947,72 +986,7 @@
           </div>
         </section>
 
-        <section id="proctoring" class="section">
-          <div class="section-head">
-            <div class="header-titles">
-              <h1 class="page-title">Proctoring <span class="text-gradient">Status</span></h1>
-              <p class="page-desc">Live device, environment, and identity checks for the active session.</p>
-            </div>
-            <div class="head-actions">
-              <button class="btn-proctoring-info" id="proctoringInfoBtn" type="button">
-                <span class="svg-icon" data-icon="info"></span>
-                <span>Session Info</span>
-              </button>
-            </div>
-          </div>
 
-          <div class="split-grid proctoring-grid">
-            <article class="card proctoring-card proctoring-left-card">
-              <div class="card-head proctoring-card-head">
-                <div class="proctoring-title-area">
-                  <div class="proctoring-header-icon bg-icon-light-green">
-                    <span class="svg-icon" data-icon="monitor-check"></span>
-                  </div>
-                  <div>
-                    <h3>Monitoring Status</h3>
-                    <p class="card-copy">Enterprise proctoring controls are displayed below.</p>
-                  </div>
-                </div>
-                <span class="tag success proctoring-status-tag">AI MONITORING ACTIVE</span>
-              </div>
-              <div class="status-grid proctoring-status-grid" id="proctoringStatusGrid"></div>
-              <div class="proctoring-banner-area" id="proctoringStatusBanner"></div>
-            </article>
-
-            <article class="card proctoring-card proctoring-right-card">
-              <div class="card-head proctoring-card-head">
-                <div class="proctoring-title-area">
-                  <div class="proctoring-header-icon bg-icon-light-blue">
-                    <span class="svg-icon" data-icon="pulse"></span>
-                  </div>
-                  <div>
-                    <h3>Session Summary</h3>
-                    <p class="card-copy">Identity enforcement and violation tracking.</p>
-                  </div>
-                </div>
-                <span class="tag info proctoring-status-tag">LIVE PULSE</span>
-              </div>
-              <div class="proctoring-summary-panel" id="proctoringSummaryPanel"></div>
-            </article>
-          </div>
-
-          <!-- Bottom Full Width Proctoring Banner -->
-          <div class="proctoring-footer-banner">
-            <div class="footer-banner-left">
-              <div class="footer-banner-icon">
-                <span class="svg-icon" data-icon="shield"></span>
-              </div>
-              <div class="footer-banner-text">
-                <strong>Why we monitor?</strong>
-                <p>We use advanced AI proctoring to ensure a fair and secure exam experience for everyone.</p>
-              </div>
-            </div>
-            <button type="button" class="btn-proctoring-learn" id="btnProctoringLearn">
-              <span>Learn more about proctoring</span>
-              <span class="arrow-right">→</span>
-            </button>
-          </div>
-        </section>
 
         <section id="help-support" class="section">
           <div class="section-head">
@@ -1058,6 +1032,20 @@
                   <div class="tab-card-text">
                     <strong>Report Issue</strong>
                     <span>Report a problem</span>
+                  </div>
+                </button>
+                <button class="support-tab-card" data-support-tab="tickets" type="button">
+                  <div class="tab-card-icon bg-circle-blue">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
+                      <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
+                      <line x1="6" y1="6" x2="6.01" y2="6" />
+                      <line x1="6" y1="18" x2="6.01" y2="18" />
+                    </svg>
+                  </div>
+                  <div class="tab-card-text">
+                    <strong>My Tickets</strong>
+                    <span>Track open requests</span>
                   </div>
                 </button>
               </div>
@@ -1183,6 +1171,21 @@
                       <button class="btn-form-submit" type="submit">Report Issue</button>
                     </div>
                   </form>
+                </article>
+              </div>
+
+              <!-- My Tickets Panel -->
+              <div class="support-panel" data-support-panel="tickets">
+                <article class="card tickets-container-card">
+                  <div class="faq-header-bar" style="margin-bottom: 20px;">
+                    <div class="faq-header-left">
+                      <h3>Support Tickets</h3>
+                      <span class="tag info tickets-count-badge" id="ticketsCountBadge" style="text-transform: uppercase;">0 Tickets</span>
+                    </div>
+                  </div>
+                  <div id="ticketsList" class="tickets-list">
+                    <!-- Dynamic Ticket List Cards -->
+                  </div>
                 </article>
               </div>
             </div>

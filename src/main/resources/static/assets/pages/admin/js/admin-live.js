@@ -943,6 +943,7 @@
     safeRender("Exams", window.renderGlobalExams);
     safeRender("Students", window.renderGlobalStudents);
     safeRender("Teachers", window.renderGlobalTeachers);
+    window.updateAttemptStats?.();
     safeRender("Attempts", window.renderAttemptsTable);
     safeRender("Certificates", window.renderCertPage);
     safeRender("Leaderboard", window.renderLBSection);
@@ -1054,26 +1055,58 @@
     window.renderCertPage?.();
   }
 
-  async function initLeaderboardEngine() {
-    const leaderboard = arr(await api("/api/leaderboard/global"));
-    window.allLeaderboard = leaderboard.map((row) => {
-      const user = live.byUser.get(txt(row.studentId));
-      const attempts = live.attempts.filter((a) => txt(a.studentId) === txt(row.studentId));
-      return {
-        rank: num(row.rank),
-        id: txt(row.studentId),
-        name: txt(row.studentName || user?.name || "Student"),
-        avatar: user?.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || row.studentName || "Student")}&background=random`,
-        dept: txt(user?.department || "N/A"),
-        exam: txt(attempts[0]?.examCode || "Global"),
-        score: num(row.score),
-        percentage: num(row.percentage),
-        attempts: attempts.length || 1,
-        status: num(row.percentage) >= 60 ? "PASS" : "FAIL"
-      };
-    });
-    window.filteredLB = [...window.allLeaderboard];
-    window.handleLeaderboardFilters?.();
+  async function initLeaderboardEngine(mode = "global", examCode = "") {
+    window.lbLoading = true;
+    window.renderLBSection?.();
+    try {
+      let endpoint = "/api/leaderboard/global";
+      if (mode === "exam") {
+        if (!examCode && window.examsData && window.examsData.length) {
+          examCode = window.examsData[0].examCode;
+        }
+        if (examCode && examCode !== "all") {
+          endpoint = `/api/leaderboard/exam/${encodeURIComponent(examCode)}`;
+        }
+      }
+      const leaderboard = arr(await api(endpoint));
+      window.allLeaderboard = leaderboard.map((row) => {
+        const user = live.byUser.get(txt(row.studentId));
+        const attempts = live.attempts.filter((a) => txt(a.studentId) === txt(row.studentId));
+        return {
+          rank: num(row.rank),
+          id: txt(row.studentId),
+          name: txt(row.studentName || user?.name || "Student"),
+          avatar: user?.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || row.studentName || "Student")}&background=random`,
+          dept: txt(user?.department || "N/A"),
+          exam: txt(attempts[0]?.examCode || (mode === "exam" ? examCode : "Global")),
+          score: num(row.score),
+          percentage: num(row.percentage),
+          attempts: attempts.length || 1,
+          status: num(row.percentage) >= 60 ? "PASS" : "FAIL"
+        };
+      });
+      window.filteredLB = [...window.allLeaderboard];
+
+      // Populate Exam Dropdown once if available
+      const examSelect = document.getElementById("lbFilterExam");
+      if (examSelect && window.examsData) {
+        examSelect.innerHTML = '<option value="all">Any Exam</option>' +
+          window.examsData.map((e) => `<option value="${e.examCode}">${e.title || e.examCode}</option>`).join('');
+        // Only pre-select an exam when in exam mode (not global)
+        if (mode === "exam" && examCode && examCode !== "all") {
+          examSelect.value = examCode;
+        } else {
+          examSelect.value = "all";
+        }
+      }
+    } catch (e) {
+      console.error("Leaderboard load failed:", e);
+      window.allLeaderboard = [];
+      window.filteredLB = [];
+    } finally {
+      window.lbLoading = false;
+      window.handleLeaderboardFilters?.();
+    }
   }
 
   async function openViewQuestions(examCode) {

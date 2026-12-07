@@ -84,7 +84,7 @@ ensureAuthGuard();
     },
     ui: {
       activeSection: "dashboard",
-      themeMode: localStorage.getItem("teacher-theme-mode") || "dark",
+      themeMode: "light",
       globalSearch: "",
       profileMenuOpen: false,
       notificationsOpen: false,
@@ -142,7 +142,8 @@ ensureAuthGuard();
       },
       pagination: {
         exams: { page: 1, perPage: 7 },
-        attempts: { page: 1, perPage: 8 }
+        attempts: { page: 1, perPage: 8 },
+        proctoring: { page: 1, perPage: 10 }
       }
     },
     data: {
@@ -273,6 +274,9 @@ ensureAuthGuard();
     if (btn.classList.contains("tab-btn")) return false;
     if (btn.classList.contains("stage-chip")) return false;
     if (btn.classList.contains("evidence-tab")) return false;
+    if (btn.classList.contains("settings-close-btn")) return false;
+    if (btn.classList.contains("settings-nav-btn")) return false;
+    if (btn.closest(".settings-dialog-footer")) return false;
     if (btn.closest(".status-tabs")) return false;
     return true;
   };
@@ -888,6 +892,7 @@ ensureAuthGuard();
     dom.modalContainer.classList.remove("evidence-modal-host");
     dom.modalContainer.classList.remove("certificate-modal-host");
     dom.modalContainer.classList.remove("exam-modal-host");
+    dom.modalContainer.classList.remove("settings-modal-host");
     dom.modalContainer.classList.add("hidden");
     dom.modalContainer.innerHTML = "";
   }
@@ -961,6 +966,10 @@ ensureAuthGuard();
   }
 
   function showSection(sectionId) {
+    if (sectionId === "settings") {
+      openSettingsModal();
+      return;
+    }
     state.ui.activeSection = sectionId;
     document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === sectionId));
     document.querySelectorAll(".nav-link").forEach((b) => b.classList.toggle("active", b.dataset.section === sectionId));
@@ -974,21 +983,16 @@ ensureAuthGuard();
   }
 
   function applyTheme(mode) {
-    state.ui.themeMode = mode;
-    localStorage.setItem("teacher-theme-mode", mode);
-    let effective = mode;
-    if (mode === "system") {
-      effective = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    state.ui.themeMode = "light";
+    localStorage.setItem("teacher-theme-mode", "light");
+    document.documentElement.setAttribute("data-theme", "light");
+    if (dom.themeToggle) {
+      dom.themeToggle.style.display = "none";
     }
-    document.documentElement.setAttribute("data-theme", effective);
-    dom.themeToggle.innerHTML = `<i class="fa-solid ${mode === "light" ? "fa-sun" : mode === "system" ? "fa-laptop" : "fa-moon"}"></i>${mode[0].toUpperCase()}${mode.slice(1)}`;
   }
 
   function toggleTheme() {
-    const order = ["dark", "light", "system"];
-    const idx = order.indexOf(state.ui.themeMode);
-    applyTheme(order[(idx + 1) % order.length]);
-    drawAllCharts();
+    applyTheme("light");
   }
 
   function paginate(items, key) {
@@ -1003,6 +1007,7 @@ ensureAuthGuard();
     const wrap = document.getElementById(containerId);
     if (!wrap) return;
     wrap.innerHTML = `
+      <div style="margin-right: auto; font-weight: 500;" id="${key}CountLabel"></div>
       <button class="btn ghost small" data-page-action="${key}-prev" ${state.ui.pagination[key].page <= 1 ? "disabled" : ""}>Previous</button>
       <span>Page ${state.ui.pagination[key].page} / ${totalPages}</span>
       <button class="btn ghost small" data-page-action="${key}-next" ${state.ui.pagination[key].page >= totalPages ? "disabled" : ""}>Next</button>
@@ -1199,6 +1204,8 @@ ensureAuthGuard();
     return {
       id: String(raw?.attemptId || raw?.id || uid("att")),
       studentName,
+      studentEmail: raw?.studentEmail || raw?.student?.email || null,
+      studentId: raw?.studentId || raw?.student?.id || null,
       examId: examIdValue ? String(examIdValue) : null,
       examTitle: examTitleTxt,
       examCode: examCodeTxt,
@@ -1211,7 +1218,10 @@ ensureAuthGuard();
       riskLevel: attemptsRiskFromScore(cheatingScore).key,
       severity: attemptsRiskFromScore(cheatingScore).key,
       createdAt: startTime,
-      startTime
+      startTime,
+      attemptNumber: raw?.attemptNumber ?? 1,
+      attemptProofUrl: raw?.attemptProofUrl || null,
+      registrationProofUrl: raw?.registrationProofUrl || null
     };
   }
 
@@ -1602,6 +1612,236 @@ ensureAuthGuard();
     }
   }
 
+  function bindSettingsEvents() {
+    Object.assign(dom, ids());
+    const syncSettingsFromInputs = () => {
+      state.settings.notifications = !!dom.stNotif?.checked;
+      state.settings.alerts = !!dom.stAlerts?.checked;
+      renderSettings();
+    };
+    [dom.stNotif, dom.stAlerts].forEach((el) => on(el, "change", syncSettingsFromInputs));
+    on(dom.stSave, "click", async () => {
+      if (!state.ui.settings.dirty || state.ui.settings.saving) return;
+      const snapshot = state.ui.settings.baseline || {
+        notifications: state.settings.notifications,
+        alerts: state.settings.alerts
+      };
+      state.ui.settings.saving = true;
+      [dom.stNotif, dom.stAlerts, dom.stSessionReset, dom.stApiTest, dom.stSave].forEach((el) => {
+        if (el) el.disabled = true;
+      });
+      const restore = startButtonBuffer(dom.stSave, "Saving settings...");
+      try {
+        const payload = settingsPayload();
+        const res = await api.settingsUpdate(payload);
+        const normalized = normalizeSettings({ ...payload, ...(res || {}) });
+        state.settings = { ...state.settings, ...normalized };
+        state.ui.settings.baseline = {
+          notifications: state.settings.notifications,
+          alerts: state.settings.alerts
+        };
+        renderSettings();
+        toast("Settings saved successfully.");
+      } catch (_e) {
+        state.settings = { ...state.settings, ...snapshot };
+        renderSettings();
+        toast("Failed to save settings.", "error");
+      } finally {
+        state.ui.settings.saving = false;
+        [dom.stNotif, dom.stAlerts, dom.stSessionReset, dom.stApiTest].forEach((el) => {
+          if (el) el.disabled = false;
+        });
+        renderSettings();
+        restore();
+      }
+    });
+    on(dom.stSessionReset, "click", async () => {
+      const ok = await confirmTextDialog({
+        title: "Reset Sessions",
+        message: "This will invalidate active sessions. Type RESET to continue.",
+        expectedText: "RESET",
+        actionLabel: "Reset Sessions"
+      });
+      if (!ok) return;
+      const restore = startButtonBuffer(dom.stSessionReset, "Resetting sessions...");
+      try {
+        await api.settingsResetSessions();
+        toast("Active sessions reset successfully.");
+      } catch (_e) {
+        toast("Failed to reset sessions.", "error");
+      } finally {
+        restore();
+      }
+    });
+    on(dom.stApiTest, "click", async () => {
+      const restore = startButtonBuffer(dom.stApiTest, "Testing...");
+      try {
+        const res = await api.settingsTestConnection();
+        const signal = res?.connected ?? res?.ok ?? res?.status ?? res?.message;
+        const ok = typeof signal === "string"
+          ? /connected|success|ok|healthy/i.test(signal)
+          : Boolean(signal ?? true);
+        state.api.online = !!ok;
+        renderApiStatusPill();
+        toast(ok ? "API connectivity successful." : "API connectivity failed.", ok ? "info" : "error");
+      } catch (_e) {
+        state.api.online = false;
+        renderApiStatusPill();
+        toast("API connectivity failed.", "error");
+      } finally {
+        restore();
+      }
+    });
+    on(dom.settingsRetryBtn, "click", async () => {
+      await loadSettingsData();
+    });
+  }
+
+  async function openSettingsModal() {
+    dom.modalContainer.classList.add("settings-modal-host");
+    openModal(`
+      <div class="settings-dialog">
+
+        <!-- Header bar -->
+        <div class="settings-dialog-header">
+          <h3>Settings</h3>
+          <button id="stCloseIcon" class="settings-close-btn" aria-label="Close" data-no-buffer="true">&times;</button>
+        </div>
+
+        <!-- Two-panel body -->
+        <div class="settings-dialog-body">
+
+          <!-- Left nav -->
+          <nav class="settings-nav">
+            <button class="settings-nav-btn active" data-panel="preferences" data-no-buffer="true">General</button>
+            <button class="settings-nav-btn" data-panel="security" data-no-buffer="true">Security</button>
+            <button class="settings-nav-btn" data-panel="connection" data-no-buffer="true">Connection</button>
+          </nav>
+
+          <!-- Right content -->
+          <div class="settings-content">
+
+            <!-- Preferences panel -->
+            <div class="settings-panel active" id="sPanel-preferences">
+              <div>
+                <p class="settings-content-title">General</p>
+                <p class="settings-content-subtitle">Configure notifications and proctoring alert preferences.</p>
+              </div>
+              <div id="settingsLoading" class="settings-loading hidden">
+                <div class="settings-skeleton card"></div>
+              </div>
+              <div id="settingsError" class="no-data hidden">
+                Failed to load settings.
+                <button id="settingsRetryBtn" class="btn ghost small" type="button" data-no-buffer="true">Retry</button>
+              </div>
+              <div class="settings-group">
+                <p class="settings-group-title">Notifications</p>
+                <div class="settings-row">
+                  <div class="settings-row-info">
+                    <strong>Enable Notifications</strong>
+                    <small>Receive in-app notifications for exam events and student activity.</small>
+                  </div>
+                  <div class="settings-row-ctrl">
+                    <label class="toggle" style="border:none;background:transparent;padding:0;margin:0;">
+                      <input id="stNotif" type="checkbox" checked>
+                      <span></span>
+                    </label>
+                  </div>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-row-info">
+                    <strong>Proctoring Alerts</strong>
+                    <small>Get real-time alerts when proctoring flags are raised during exams.</small>
+                  </div>
+                  <div class="settings-row-ctrl">
+                    <label class="toggle" style="border:none;background:transparent;padding:0;margin:0;">
+                      <input id="stAlerts" type="checkbox" checked>
+                      <span></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Security panel -->
+            <div class="settings-panel" id="sPanel-security">
+              <div>
+                <p class="settings-content-title">Security</p>
+                <p class="settings-content-subtitle">Manage active sessions and access controls.</p>
+              </div>
+              <div class="settings-group">
+                <p class="settings-group-title">Session Management</p>
+                <div class="settings-row">
+                  <div class="settings-row-info">
+                    <strong>Reset Active Sessions</strong>
+                    <small>Invalidates all current active student exam sessions. Use with caution.</small>
+                  </div>
+                  <div class="settings-row-ctrl">
+                    <button id="stSessionReset" class="btn ghost small" data-no-buffer="true">Reset Sessions</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Connection panel -->
+            <div class="settings-panel" id="sPanel-connection">
+              <div>
+                <p class="settings-content-title">Connection</p>
+                <p class="settings-content-subtitle">Test and verify backend API connectivity.</p>
+              </div>
+              <div class="settings-group">
+                <p class="settings-group-title">API Status</p>
+                <div class="settings-row">
+                  <div class="settings-row-info">
+                    <strong>Backend API Connectivity</strong>
+                    <small>Check whether the application can reach the REST API backend successfully.</small>
+                  </div>
+                  <div class="settings-row-ctrl">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <div id="stApiStatus" class="status-pill settings-api-pill hidden">Not tested</div>
+                      <button id="stApiTest" class="btn ghost small" data-no-buffer="true">Test API</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /settings-content -->
+        </div><!-- /settings-dialog-body -->
+
+        <!-- Footer -->
+        <div class="settings-dialog-footer">
+          <button id="stCancelBtn" class="btn ghost" data-no-buffer="true">Cancel</button>
+          <button id="stSave" class="btn primary settings-save-btn" data-no-buffer="true" disabled>Save Settings</button>
+        </div>
+
+      </div><!-- /settings-dialog -->
+    `);
+
+    /* Wire up left-nav tab switching */
+    document.querySelectorAll(".settings-nav-btn[data-panel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".settings-nav-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".settings-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        const panel = document.getElementById(`sPanel-${btn.dataset.panel}`);
+        if (panel) panel.classList.add("active");
+      });
+    });
+
+    bindSettingsEvents();
+
+    const closeMod = () => {
+      dom.modalContainer.classList.remove("settings-modal-host");
+      closeModal();
+    };
+    document.getElementById("stCloseIcon").addEventListener("click", closeMod);
+    document.getElementById("stCancelBtn").addEventListener("click", closeMod);
+
+    await loadSettingsData();
+    renderApiStatusPill();
+  }
+
   function renderStats() {
     const dashAttempts = getDashboardAttempts();
     const summary = state.data.dashboard || {};
@@ -1618,13 +1858,10 @@ ensureAuthGuard();
 
     const cards = [
       ["Total Exams", exams, "fa-file-lines", "exams"],
-      ["Published Exams", published, "fa-check-double", ""],
-      ["Draft Exams", drafts, "fa-pen-to-square", ""],
       ["Total Attempts", attempts, "fa-list-check", "attempts"],
-      ["Total Students", students, "fa-user-group", "students"],
+      ["Total Students", students, "fa-user-group", "leaderboard"],
       ["Average Score", `${avgScore}%`, "fa-chart-simple", "analytics"],
-      ["Cheating Flags", cheatingFlags, "fa-shield-halved", "proctoring"],
-      ["Active Exams", active, "fa-bolt", "exams"]
+      ["Cheating Flags", cheatingFlags, "fa-shield-halved", "proctoring"]
     ];
     dom.statsGrid.innerHTML = cards.map(([label, val, icon, target]) => `
       <article class="stat-card" ${target ? `data-section-jump="${target}"` : ""}>
@@ -1754,7 +1991,13 @@ ensureAuthGuard();
       dom.leaderboardExamFilter.innerHTML = lbOpts;
       const codes = ["all", ...state.data.exams.map((e) => e.examCode)];
       dom.leaderboardExamFilter.value = codes.includes(current) ? current : "all";
-      dom.leaderboardExamFilter.disabled = state.ui.leaderboard.mode === "global";
+      if (state.ui.leaderboard.mode === "global") {
+        dom.leaderboardExamFilter.style.display = "none";
+        dom.leaderboardExamFilter.classList.add("hidden");
+      } else {
+        dom.leaderboardExamFilter.style.display = "inline-block";
+        dom.leaderboardExamFilter.classList.remove("hidden");
+      }
     }
     const currentSubject = dom.examSubjectFilter.value || "all";
     const currentCreator = dom.examCreatedByFilter.value || "all";
@@ -2943,6 +3186,7 @@ ensureAuthGuard();
               <button class="evidence-tab" data-evidence-tab="audio"><i class="fa-solid fa-wave-square"></i>Audio Flags <span class="tab-count" id="evCountAudio">0</span></button>
               <button class="evidence-tab" data-evidence-tab="analysis"><i class="fa-solid fa-brain"></i>AI Analysis <span class="tab-count" id="evCountAnalysis">0</span></button>
               <button class="evidence-tab" data-evidence-tab="logs"><i class="fa-solid fa-list-check"></i>Logs <span class="tab-count" id="evCountLogs">0</span></button>
+              <button class="evidence-tab" data-evidence-tab="identity"><i class="fa-solid fa-id-card"></i>Identity Proofs</button>
             </div>
             <div id="evidenceTabPanel" class="evidence-tab-panel"></div>
           </section>
@@ -3069,10 +3313,70 @@ ensureAuthGuard();
       }
     };
 
+    const renderIdentityProofs = async () => {
+      // Show loading state first
+      panel.innerHTML = `<div class="no-data" style="padding:32px 0;">Loading identity proofs…</div>`;
+
+      // If the item doesn't have proof URLs cached, try to fetch fresh attempt list
+      let regProofUrl = item.registrationProofUrl || null;
+      let attProofUrl = item.attemptProofUrl || null;
+
+      if (!regProofUrl && !attProofUrl) {
+        try {
+          const rows = await api.request("/api/exam/attempts", { method: "GET" }, { silent: true });
+          const arr = Array.isArray(rows) ? rows : Array.isArray(rows?.data) ? rows.data : [];
+          const fresh = arr.find((r) => String(r.id || r.attemptId) === String(item.id));
+          if (fresh) {
+            regProofUrl = fresh.registrationProofUrl || null;
+            attProofUrl = fresh.attemptProofUrl || null;
+            // Cache back onto item so subsequent tab visits don't refetch
+            item.registrationProofUrl = regProofUrl;
+            item.attemptProofUrl = attProofUrl;
+          }
+        } catch (_e) { /* ignore — fall through to empty state */ }
+      }
+
+      const mkProofHtml = (label, fileUrl) => {
+        if (fileUrl) {
+          const viewUrl = `/api/files/view?path=${encodeURIComponent(fileUrl)}`;
+          return `
+            <div class="proof-box">
+              <small style="display:block;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">${label}</small>
+              <img src="${viewUrl}" alt="${label}"
+                class="proof-img"
+                style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);display:block;cursor:zoom-in;"
+                onclick="window.open('${viewUrl}','_blank')"
+                onerror="this.style.display='none';this.nextElementSibling.style.display='block'"
+              >
+              <p style="display:none;color:var(--text-tertiary);font-size:12px;margin-top:8px;">Image could not be loaded.</p>
+              <a href="${viewUrl}" target="_blank" style="font-size:11px;color:var(--accent-blue);display:block;margin-top:6px;">Open in new tab ↗</a>
+            </div>`;
+        }
+        return `
+          <div class="proof-box proof-empty" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;background:var(--bg-tertiary);border-radius:10px;border:1px dashed var(--border-subtle);">
+            <i class="fa-solid fa-image" style="font-size:28px;color:var(--text-tertiary);margin-bottom:8px;"></i>
+            <small style="font-weight:600;color:var(--text-secondary);margin-bottom:4px;">${label}</small>
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0;">No proof image captured</p>
+          </div>`;
+      };
+
+      panel.innerHTML = `
+        <div class="identity-proofs-panel" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:16px;">
+          ${mkProofHtml("Registration Identity Proof", regProofUrl)}
+          ${mkProofHtml("Exam Start Proof", attProofUrl)}
+        </div>
+      `;
+    };
+
     const loadTab = async (tab, force = false) => {
       context.currentTab = tab;
       document.querySelectorAll(".evidence-tab").forEach((b) => b.classList.toggle("active", b.dataset.evidenceTab === tab));
       panel.classList.remove("fade-in");
+      if (tab === "identity") {
+        renderIdentityProofs();
+        requestAnimationFrame(() => panel.classList.add("fade-in"));
+        return;
+      }
       if (!force && Array.isArray(context.tabCache[tab])) {
         const cached = context.tabCache[tab];
         if (tab === "analysis") renderAnalysis(cached); else renderTimeline(cached.map((r, idx) => normalizeEvidenceRow(r, tab, idx)));
@@ -3325,7 +3629,7 @@ ensureAuthGuard();
           <td>${a.studentName}</td>
           <td>${a.examTitle}</td>
           <td>${a.score}</td>
-          <td>${a.percentage}%</td>
+          <td>${Number(a.percentage || 0).toFixed(2)}%</td>
           <td>${a.timeTaken}</td>
           <td>${attemptStatusBadge(a.status)}</td>
           <td><span class="status-pill attempt-risk ${riskMeta.cls}">${riskMeta.label}</span> <small class="attempt-risk-score">${a.cheatingScore}</small></td>
@@ -3333,7 +3637,6 @@ ensureAuthGuard();
           <td>
             <div class="attempt-actions-inline">
               <button class="btn small action-primary" data-attempt-action="evidence" data-id="${a.id}" data-no-buffer="true" title="Open evidence details">View Evidence</button>
-              <button class="btn small action-outline" data-attempt-action="warn" data-id="${a.id}" data-no-buffer="true" title="Warn student for suspicious behavior">Warn Student</button>
               <div class="attempt-more ${state.ui.attempts.openMenuId === a.id ? "open" : ""}">
                 <button class="btn small action-more" data-attempt-menu-toggle="${a.id}" data-no-buffer="true" aria-label="More actions" title="More actions">
                   <i class="fa-solid fa-ellipsis-vertical"></i>
@@ -3367,6 +3670,16 @@ ensureAuthGuard();
     if (dom.attemptsEmptyState) dom.attemptsEmptyState.classList.toggle("hidden", attempts.length > 0);
     if (!attempts.length) dom.attemptsTableBody.innerHTML = `<tr><td colspan="9"><div class="no-data">No attempts found for selected filters.</div></td></tr>`;
     upsertPagination("attemptsPagination", "attempts", totalPages);
+    const attemptsPagEl = document.getElementById("attemptsPagination");
+    if (attemptsPagEl) {
+      attemptsPagEl.style.display = totalPages <= 1 ? "none" : "flex";
+    }
+    const pg = state.ui.pagination.attempts;
+    const start = (pg.page - 1) * pg.perPage;
+    const countEl = document.getElementById("attemptsCountLabel");
+    if (countEl && attempts.length > 0) {
+      countEl.textContent = `Showing ${start + 1}–${Math.min(start + pg.perPage, attempts.length)} of ${attempts.length}`;
+    }
   }
 
   function analyticsArray(data) {
@@ -3711,103 +4024,165 @@ ensureAuthGuard();
     rows.sort((a, b) => sortDir === "asc" ? Number(a.score) - Number(b.score) : Number(b.score) - Number(a.score));
     const icon = sortDir === "asc" ? "fa-arrow-up-short-wide" : "fa-arrow-down-wide-short";
     if (dom.leaderboardSortIcon) dom.leaderboardSortIcon.className = `fa-solid ${icon}`;
+    
+    // Toggle active classes on modes
     if (dom.leaderboardModeExam) dom.leaderboardModeExam.classList.toggle("active", state.ui.leaderboard.mode === "exam");
     if (dom.leaderboardModeGlobal) dom.leaderboardModeGlobal.classList.toggle("active", state.ui.leaderboard.mode === "global");
+
     const totalParticipants = rows.length;
-    const topRow = rows[0] || null;
-    const averageScore = totalParticipants ? Math.round(rows.reduce((sum, r) => sum + Number(r.score || 0), 0) / totalParticipants) : 0;
+    const sortedByPercentage = [...rows].sort((a, b) => b.percentage - a.percentage || b.score - a.score);
+    const topRow = sortedByPercentage[0] || null;
+    const averageScore = totalParticipants ? Math.round(rows.reduce((sum, r) => sum + Number(r.percentage || 0), 0) / totalParticipants) : 0;
     const topPercentage = topRow ? Number(topRow.percentage || 0) : 0;
     const currentModeLabel = state.ui.leaderboard.mode === "global" ? "Global" : "Exam";
 
+    // Helper to get initials
+    const getInitials = (n) => (n || 'Student').split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+
+    // 1. Render Stats Grid
     if (dom.leaderboardSummaryGrid) {
-      dom.leaderboardSummaryGrid.innerHTML = topRow ? `
-        <article class="card leaderboard-mini-card leaderboard-mini-top">
-          <div class="leaderboard-mini-icon"><i class="fa-regular fa-star"></i></div>
-          <div class="leaderboard-mini-copy">
-            <small>Top Score</small>
-            <strong>${topPercentage}%</strong>
-            <span>${topRow.studentName}</span>
-          </div>
-        </article>
-        <article class="card leaderboard-mini-card">
-          <div class="leaderboard-mini-icon"><i class="fa-solid fa-users"></i></div>
-          <div class="leaderboard-mini-copy">
-            <small>Total Participants</small>
-            <strong>${totalParticipants}</strong>
-            <span>${currentModeLabel} cohort</span>
-          </div>
-        </article>
-        <article class="card leaderboard-mini-card">
-          <div class="leaderboard-mini-icon"><i class="fa-solid fa-chart-simple"></i></div>
-          <div class="leaderboard-mini-copy">
-            <small>Average Score</small>
-            <strong>${averageScore}%</strong>
-            <span>Across current filter</span>
-          </div>
-        </article>
-      ` : `
-        <article class="card leaderboard-mini-card leaderboard-mini-empty"><div class="leaderboard-mini-copy"><small>No leaderboard data</small><strong>-</strong><span>Try a different exam</span></div></article>
-      `;
-    }
-
-    if (dom.leaderboardHeroCard) {
-      dom.leaderboardHeroCard.innerHTML = topRow ? `
-        <div class="leaderboard-hero-head">
+      dom.leaderboardSummaryGrid.innerHTML = `
+        <article class="card leaderboard-mini-card" style="display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--bg-card);">
+          <div style="width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(139, 92, 246, 0.1); color: var(--accent-purple); font-size: 20px;"><i class="fa-regular fa-star"></i></div>
           <div>
-            <small>Your Rank</small>
-            <h3>#${topRow.rank || 1} ${topRow.studentName}</h3>
-            <p>${currentModeLabel} leaderboard position for the active dataset.</p>
+            <small style="font-size: 11px; text-transform: uppercase; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.05em;">Top Score</small>
+            <strong style="font-size: 24px; font-weight: 800; color: var(--text-primary); margin-top: 2px; display: block;">${topRow ? `${topPercentage.toFixed(1)}%` : '--'}</strong>
+            <span style="font-size: 11px; color: var(--text-tertiary); display: block; margin-top: 2px;">${topRow ? `Student ID: ${topRow.studentId} (${topRow.studentName})` : 'Student ID: -'}</span>
           </div>
-          <span class="status-pill status-published">Top Performer</span>
-        </div>
-        <div class="leaderboard-hero-metrics">
-          <article class="leaderboard-hero-metric">
-            <span>Score</span>
-            <strong>${Number(topRow.score || 0)}</strong>
-          </article>
-          <article class="leaderboard-hero-metric">
-            <span>Percentage</span>
-            <strong>${topPercentage}%</strong>
-          </article>
-          <article class="leaderboard-hero-metric">
-            <span>Mode</span>
-            <strong>${currentModeLabel}</strong>
-          </article>
-        </div>
-      ` : `
-        <div class="leaderboard-empty-panel">No leaderboard data available for the selected filters.</div>
+        </article>
+        <article class="card leaderboard-mini-card" style="display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--bg-card);">
+          <div style="width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(59, 130, 246, 0.1); color: var(--accent-blue); font-size: 20px;"><i class="fa-solid fa-users"></i></div>
+          <div>
+            <small style="font-size: 11px; text-transform: uppercase; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.05em;">Total Participants</small>
+            <strong style="font-size: 24px; font-weight: 800; color: var(--text-primary); margin-top: 2px; display: block;">${totalParticipants.toLocaleString()}</strong>
+            <span style="font-size: 11px; color: var(--text-tertiary); display: block; margin-top: 2px;">${currentModeLabel} cohort active</span>
+          </div>
+        </article>
+        <article class="card leaderboard-mini-card" style="display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--bg-card);">
+          <div style="width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(16, 185, 129, 0.1); color: var(--accent-green); font-size: 20px;"><i class="fa-solid fa-chart-simple"></i></div>
+          <div>
+            <small style="font-size: 11px; text-transform: uppercase; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.05em;">Average Score</small>
+            <strong style="font-size: 24px; font-weight: 800; color: var(--text-primary); margin-top: 2px; display: block;">${averageScore.toFixed(1)}%</strong>
+            <span style="font-size: 11px; color: var(--text-tertiary); display: block; margin-top: 2px;">Average across current filter</span>
+          </div>
+        </article>
       `;
     }
 
+    // 2. Render Podium Grid
+    if (dom.leaderboardHeroCard) {
+      const top3 = [...rows].slice(0, 3);
+      dom.leaderboardHeroCard.innerHTML = '';
+      
+      const podiumOrder = [1, 0, 2]; // indices in top3 (Silver, Gold, Bronze)
+      
+      podiumOrder.forEach(idx => {
+        const c = top3[idx];
+        if (!c) return;
+
+        const rank = idx + 1;
+        let rankClass = 'first';
+        let badgeText = 'TOP PERFORMER';
+        let badgeTone = 'blue-badge';
+        let containerStyle = 'order: 2; height: 320px; border: 2px solid rgba(59, 130, 246, 0.6); box-shadow: 0 18px 38px rgba(59, 130, 246, 0.14);';
+        let avatarBg = 'linear-gradient(135deg, #3b82f6, #1d4ed8)';
+        let scoreBgStyle = 'background: rgba(59, 130, 246, 0.08); color: #2563eb;';
+
+        if (rank === 2) {
+            rankClass = 'second';
+            badgeText = 'EXCELLENT';
+            badgeTone = 'purple-badge';
+            containerStyle = 'order: 1; height: 280px;';
+            avatarBg = 'linear-gradient(135deg, #a78bfa, #7c3aed)';
+            scoreBgStyle = 'background: rgba(139, 92, 246, 0.08); color: #7c3aed;';
+        } else if (rank === 3) {
+            rankClass = 'third';
+            badgeText = 'GREAT';
+            badgeTone = 'cyan-badge';
+            containerStyle = 'order: 3; height: 260px;';
+            avatarBg = 'linear-gradient(135deg, #67e8f9, #0891b2)';
+            scoreBgStyle = 'background: rgba(6, 182, 212, 0.08); color: #0891b2;';
+        }
+
+        const card = document.createElement('div');
+        card.className = `podium-card ${rankClass}`;
+        card.style = `
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 24px 16px;
+            text-align: center;
+            position: relative;
+            width: 210px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s ease;
+            ${containerStyle}
+        `;
+
+        card.innerHTML = `
+            <div class="rank-badge-podium" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; background: ${rank === 1 ? '#2563eb' : (rank === 2 ? '#6b7280' : '#b45309')}; color: #fff; font-size: 13px; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 10px rgba(0,0,0,0.15);">${rank}</div>
+            <div class="podium-avatar-initials" style="width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #fff; background: ${avatarBg}; margin-bottom: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1);">${getInitials(c.studentName)}</div>
+            <h3 style="margin-bottom: 2px; font-size: 15px; font-weight: 700; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; width: 100%;">${c.studentName}</h3>
+            <div style="font-size: 11px; color: var(--text-tertiary); margin-bottom: 14px;">ID: ${c.studentId}</div>
+            <div style="padding: 6px 16px; border-radius: 12px; font-size: 22px; font-weight: 800; line-height: 1; margin-bottom: 12px; ${scoreBgStyle}">${c.percentage.toFixed(1)}%<div style="font-size: 9px; font-weight: 600; text-transform: uppercase; margin-top: 2px; letter-spacing: 0.05em; opacity: 0.85;">Score</div></div>
+            <div class="status-badge ${badgeTone}" style="font-size: 9px; padding: 4px 10px; border-radius: 20px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; ${rank === 1 ? 'background: #2563eb; color: #fff;' : 'background: rgba(0,0,0,0.05); color: var(--text-secondary);'}">${badgeText}</div>
+        `;
+        dom.leaderboardHeroCard.appendChild(card);
+      });
+      if (top3.length === 0) {
+        dom.leaderboardHeroCard.innerHTML = `<div class="leaderboard-empty-panel" style="width: 100%; text-align: center; padding: 32px; color: var(--text-tertiary);">No podium data available.</div>`;
+      }
+    }
+
+    // 3. Render Table
     if (!rows.length) {
       const message = state.ui.leaderboard.mode === "exam"
         ? "Leaderboard not available for selected exam"
         : "Leaderboard not available right now";
-      dom.leaderboardBody.innerHTML = `<tr><td colspan="4"><div class="no-data">${message}</div></td></tr>`;
+      dom.leaderboardBody.innerHTML = `<tr><td colspan="5"><div class="no-data" style="text-align: center; padding: 24px; color: var(--text-tertiary); font-weight: 600;">${message}</div></td></tr>`;
       return;
     }
 
     dom.leaderboardBody.innerHTML = rows.map((r, idx) => {
       const rank = Number(r.rank || idx + 1);
-      const topCls = rank === 1 ? "top-gold" : rank === 2 ? "top-silver" : rank === 3 ? "top-bronze" : "";
+      let rankCol = `<span class="rank-text" style="font-weight: 800; color: var(--text-tertiary)">#${rank}</span>`;
+      if (rank === 1) rankCol = `<span class="rank-text" style="font-weight: 800; color: #2563eb">#1</span>`;
+      else if (rank === 2) rankCol = `<span class="rank-text" style="font-weight: 800; color: #6b7280">#2</span>`;
+      else if (rank === 3) rankCol = `<span class="rank-text" style="font-weight: 800; color: #b45309">#3</span>`;
+
       const pct = Number(r.percentage || 0);
+
+      let performanceBadge = 'GOOD';
+      let performanceTone = 'rgba(107, 114, 128, 0.1)';
+      let performanceText = '#4b5563';
+      if (pct >= 90) { performanceBadge = 'TOP PERFORMER'; performanceTone = '#2563eb'; performanceText = '#fff'; }
+      else if (pct >= 75) { performanceBadge = 'EXCELLENT'; performanceTone = 'rgba(139, 92, 246, 0.1)'; performanceText = '#7c3aed'; }
+      else if (pct >= 60) { performanceBadge = 'GREAT'; performanceTone = 'rgba(6, 182, 212, 0.1)'; performanceText = '#0891b2'; }
+
       return `
-        <tr class="leaderboard-row ${topCls}">
-          <td><span class="rank-pill">${rank}</span></td>
-          <td>
-            <div class="leaderboard-student-cell">
-              <span class="leaderboard-avatar">${String(r.studentName || "?").trim().charAt(0).toUpperCase()}</span>
-              <div>
-                <strong>${r.studentName}</strong>
-                ${rank === 1 ? '<span class="leaderboard-tag">Top performer</span>' : ""}
+        <tr>
+          <td style="vertical-align: middle;">${rankCol}</td>
+          <td style="vertical-align: middle;">
+            <div class="student-cell" style="display: flex; align-items: center; gap: 12px;">
+              <span class="avatar-initials" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #4f46e5, #06b6d4); flex-shrink:0;">${getInitials(r.studentName)}</span>
+              <div class="student-info" style="display: flex; flex-direction: column;">
+                <span style="font-weight: 700; color: var(--text-primary); font-size: 13.5px">${r.studentName}</span>
+                <span class="student-sub" style="font-size: 10px; color: var(--text-tertiary);">ID: ${r.studentId}</span>
               </div>
             </div>
           </td>
-          <td>${r.score}</td>
-          <td>
-            <div class="leaderboard-pct-wrap">
-              <span class="percent-pill ${percentageClass(pct)}">${pct}%</span>
-              <div class="leaderboard-progress"><span style="width:${clamp(pct, 0, 100)}%"></span></div>
+          <td style="font-family: monospace; font-weight: 700; font-size: 13px; text-align: center; vertical-align: middle;">${Number(r.score).toFixed(1)}</td>
+          <td style="font-weight: 800; color: #2563eb; text-align: center; vertical-align: middle;">${pct.toFixed(1)}%</td>
+          <td style="vertical-align: middle;">
+            <div class="leaderboard-performance" style="display: flex; flex-direction: column; gap: 4px; min-width: 140px;">
+              <div class="leaderboard-progress" style="width: 100%; height: 6px; background: rgba(0,0,0,0.06); border-radius: 3px; overflow: hidden;">
+                <div style="width: ${pct}%; height: 100%; background: #2563eb; border-radius: 3px;"></div>
+              </div>
+              <span class="performance-badge" style="font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; display: inline-block; align-self: flex-start; background: ${performanceTone}; color: ${performanceText};">${performanceBadge}</span>
             </div>
           </td>
         </tr>
@@ -3827,6 +4202,7 @@ ensureAuthGuard();
       }
       const arr = Array.isArray(rows) ? rows : Array.isArray(rows?.data) ? rows.data : Array.isArray(rows?.items) ? rows.items : [];
       state.data.leaderboardRows = arr.map((r, i) => ({
+        studentId: r.studentId ? String(r.studentId) : String(i + 1),
         rank: Number(r.rank ?? (i + 1)),
         studentName: String(r.studentName ?? r.name ?? "Unknown"),
         score: Number(r.score ?? 0),
@@ -3843,7 +4219,12 @@ ensureAuthGuard();
   }
 
   function renderProctoring() {
-    const rows = [...state.data.attempts].sort((a, b) => b.cheatingScore - a.cheatingScore).slice(0, 25);
+    const allRows = [...state.data.attempts].sort((a, b) => b.cheatingScore - a.cheatingScore);
+    const pg = state.ui.pagination.proctoring;
+    const totalPages = Math.max(1, Math.ceil(allRows.length / pg.perPage));
+    if (pg.page > totalPages) pg.page = totalPages;
+    const start = (pg.page - 1) * pg.perPage;
+    const rows = allRows.slice(start, start + pg.perPage);
     dom.proctoringBody.innerHTML = rows.map((r) => `
       <tr>
         <td>${r.studentName}</td><td>${r.examTitle || examTitle(r.examId)}</td><td>${r.score}</td>
@@ -3857,6 +4238,11 @@ ensureAuthGuard();
         </td>
       </tr>
     `).join("") || `<tr><td colspan="6">No live proctoring data.</td></tr>`;
+    upsertPagination("proctoringPagination", "proctoring", totalPages);
+    const countEl = document.getElementById("proctoringCountLabel");
+    if (countEl && allRows.length > 0) {
+      countEl.textContent = `Showing ${start + 1}–${Math.min(start + pg.perPage, allRows.length)} of ${allRows.length}`;
+    }
   }
 
   function aiRows(data) {
@@ -3958,49 +4344,7 @@ ensureAuthGuard();
   }
 
   async function loadAiInsightsData(force = false) {
-    const studentId = state.ui.aiInsights.studentId;
-    const numericStudentId = Number(studentId);
-    if (!Number.isFinite(numericStudentId) || numericStudentId <= 0) {
-      state.data.aiInsights = { performance: [], weakTopics: [], overallFeedback: "" };
-      state.ui.aiInsights.error = "";
-      renderAiInsights();
-      return;
-    }
-    const key = `${numericStudentId}|${state.ui.aiInsights.examCode || "all"}`;
-    if (!force && state.ui.aiInsights.cache[key]) {
-      state.data.aiInsights = state.ui.aiInsights.cache[key];
-      state.ui.aiInsights.error = "";
-      renderAiInsights();
-      return;
-    }
-    if (!force && state.ui.aiInsights.pendingKey === key && state.ui.aiInsights.pendingPromise) {
-      await state.ui.aiInsights.pendingPromise;
-      return;
-    }
-    state.ui.aiInsights.loading = true;
-    state.ui.aiInsights.error = "";
-    setAiLoadingUI(true);
-    const runner = (async () => {
-      try {
-        const res = await api.aiAnalysisStudent(numericStudentId, state.ui.aiInsights.examCode);
-        const normalized = normalizeAiInsights(res || {});
-        state.data.aiInsights = normalized;
-        state.ui.aiInsights.cache[key] = normalized;
-      } catch (_e) {
-        state.data.aiInsights = { performance: [], weakTopics: [], overallFeedback: "" };
-        state.ui.aiInsights.error = "Failed to load AI insights";
-        toast("Failed to load AI insights.", "error");
-      } finally {
-        state.ui.aiInsights.pendingKey = "";
-        state.ui.aiInsights.pendingPromise = null;
-      }
-    })();
-    state.ui.aiInsights.pendingKey = key;
-    state.ui.aiInsights.pendingPromise = runner;
-    await runner;
-    state.ui.aiInsights.loading = false;
-    setAiLoadingUI(false);
-    renderAiInsights();
+    // AI Insights section removed
   }
 
   function renderAiInsights() {
@@ -4680,76 +5024,187 @@ ensureAuthGuard();
         }
       };
 
-    function drawLineChart(canvas, values, color) {
+    function drawLineChart(canvas, values, color, options = {}) {
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      canvas.width = canvas.clientWidth * (window.devicePixelRatio || 1);
-      canvas.height = canvas.clientHeight * (window.devicePixelRatio || 1);
-      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.scale(dpr, dpr);
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
       ctx.clearRect(0, 0, cw, ch);
-      if (!values.length) return;
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const pad = 20;
-      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--chart-grid");
-      for (let i = 0; i < 5; i += 1) {
-        const y = pad + ((ch - pad * 2) * i) / 4;
-        ctx.beginPath();
-        ctx.moveTo(pad, y);
-        ctx.lineTo(cw - pad, y);
-        ctx.stroke();
+      if (!values || !values.length) {
+        ctx.fillStyle = "rgba(100,116,139,.7)";
+        ctx.font = "12px DM Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(options.emptyText || "No data", cw / 2, ch / 2);
+        return;
       }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
+      const paddingLeft = 40;
+      const paddingRight = 16;
+      const paddingTop = 14;
+      const paddingBottom = 28;
+      const chartW = cw - paddingLeft - paddingRight;
+      const chartH = ch - paddingTop - paddingBottom;
+      const rawMax = Math.max(100, ...values);
+      const rawMin = 0;
+      const ySteps = 5;
+      const yStep = rawMax / ySteps;
+
+      // Grid lines + Y-axis labels
+      ctx.textAlign = "right";
+      ctx.font = "10px DM Sans, sans-serif";
+      ctx.fillStyle = "rgba(100,116,139,.8)";
+      for (let i = 0; i <= ySteps; i++) {
+        const val = Math.round(rawMax - (yStep * i));
+        const y = paddingTop + (chartH * i / ySteps);
+        ctx.strokeStyle = "rgba(148,163,184,.18)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(paddingLeft, y);
+        ctx.lineTo(cw - paddingRight, y);
+        ctx.stroke();
+        ctx.fillText(`${val}%`, paddingLeft - 4, y + 3.5);
+      }
+
+      // Compute points
+      const pts = values.map((v, i) => ({
+        x: paddingLeft + (chartW * i / Math.max(1, values.length - 1)),
+        y: paddingTop + chartH - (Math.max(0, Math.min(v, rawMax)) / rawMax) * chartH
+      }));
+
+      // Area fill — derive transparent version of the line color
+      const grad = ctx.createLinearGradient(0, paddingTop, 0, paddingTop + chartH);
+      let gradColor;
+      if (color.startsWith("rgba(")) {
+        gradColor = color.replace(/[\d.]+\)$/, "0.12)");
+      } else if (color.startsWith("rgb(")) {
+        gradColor = color.replace("rgb(", "rgba(").replace(")", ", 0.12)");
+      } else {
+        gradColor = "rgba(59,130,246,0.12)";
+      }
+      grad.addColorStop(0, gradColor);
+      grad.addColorStop(1, "rgba(59,130,246,0.01)");
       ctx.beginPath();
-      values.forEach((v, i) => {
-        const x = pad + ((cw - pad * 2) * i) / Math.max(1, values.length - 1);
-        const y = ch - pad - ((v - min) / Math.max(1, max - min)) * (ch - pad * 2);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
+      ctx.moveTo(pts[0].x, paddingTop + chartH);
+      pts.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(pts[pts.length - 1].x, paddingTop + chartH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Line
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
       ctx.stroke();
+
+      // Dots + value labels
+      pts.forEach((p, i) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Value label above dot
+        ctx.fillStyle = "rgba(51,65,85,.9)";
+        ctx.font = "bold 10px DM Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${values[i]}%`, p.x, p.y - 8);
+        // X label
+        const label = options.labels?.[i] || `#${i + 1}`;
+        ctx.fillStyle = "rgba(100,116,139,.85)";
+        ctx.font = "10px DM Sans, sans-serif";
+        ctx.fillText(label, p.x, ch - paddingBottom + 14);
+      });
     }
 
     function drawBarChart(canvas, values, color, options = {}) {
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      canvas.width = canvas.clientWidth * (window.devicePixelRatio || 1);
-      canvas.height = canvas.clientHeight * (window.devicePixelRatio || 1);
-      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.scale(dpr, dpr);
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
       ctx.clearRect(0, 0, cw, ch);
-      if (!values?.length || values.every((v) => Number(v || 0) === 0)) {
-        if (options.emptyText) {
-          ctx.fillStyle = "rgba(100,116,139,.9)";
-          ctx.font = "13px DM Sans";
-          ctx.textAlign = "center";
-          ctx.fillText(options.emptyText, cw / 2, ch / 2);
-        }
+
+      const hasData = values?.length && values.some((v) => Number(v || 0) > 0);
+      if (!hasData) {
+        ctx.fillStyle = "rgba(100,116,139,.7)";
+        ctx.font = "12px DM Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(options.emptyText || "No data available", cw / 2, ch / 2);
         return;
       }
-      const max = Math.max(1, ...values);
-      const pad = 20;
-      const bw = (cw - pad * 2) / Math.max(1, values.length) - 8;
+
+      const paddingLeft = 36;
+      const paddingRight = 12;
+      const paddingTop = 16;
+      const paddingBottom = options.labels?.length ? 28 : 20;
+      const chartW = cw - paddingLeft - paddingRight;
+      const chartH = ch - paddingTop - paddingBottom;
+      const max = Math.max(1, ...values.map((v) => Number(v || 0)));
+
+      // Y-axis gridlines + labels
+      const ySteps = 4;
+      ctx.textAlign = "right";
+      ctx.font = "10px DM Sans, sans-serif";
+      ctx.fillStyle = "rgba(100,116,139,.8)";
+      for (let i = 0; i <= ySteps; i++) {
+        const val = Math.round((max * (ySteps - i)) / ySteps);
+        const y = paddingTop + (chartH * i / ySteps);
+        ctx.strokeStyle = "rgba(148,163,184,.18)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(paddingLeft, y);
+        ctx.lineTo(cw - paddingRight, y);
+        ctx.stroke();
+        ctx.fillText(String(val), paddingLeft - 4, y + 3.5);
+      }
+
+      // Bars
+      const gap = Math.max(4, 8 - values.length);
+      const totalGap = gap * (values.length + 1);
+      const bw = Math.max(6, (chartW - totalGap) / Math.max(1, values.length));
       values.forEach((v, i) => {
-        const x = pad + i * (bw + 8);
-        const hh = ((ch - pad * 2) * v) / max;
+        const val = Number(v || 0);
+        const x = paddingLeft + gap + i * (bw + gap);
+        const hh = (val / max) * chartH;
+        const y = paddingTop + chartH - hh;
         const palette = Array.isArray(color) ? color : null;
-        ctx.fillStyle = palette ? (palette[i % palette.length]) : color;
-        ctx.fillRect(x, ch - pad - hh, bw, hh);
-        if (options.showValues) {
-          ctx.fillStyle = "rgba(51,65,85,.9)";
-          ctx.font = "11px DM Sans";
-          ctx.textAlign = "center";
-          ctx.fillText(String(v), x + (bw / 2), ch - pad - hh - 6);
-        }
+        ctx.fillStyle = palette ? palette[i % palette.length] : color;
+        // Rounded top corners
+        const r = Math.min(4, bw / 2, hh / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + bw - r, y);
+        ctx.quadraticCurveTo(x + bw, y, x + bw, y + r);
+        ctx.lineTo(x + bw, paddingTop + chartH);
+        ctx.lineTo(x, paddingTop + chartH);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Value label above bar
+        ctx.fillStyle = "rgba(30,41,59,.85)";
+        ctx.font = "bold 10px DM Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(val), x + bw / 2, Math.max(y - 4, paddingTop + 10));
+
+        // X-axis label
         if (options.labels?.[i]) {
-          ctx.fillStyle = "rgba(71,85,105,.9)";
-          ctx.font = "10px DM Sans";
-          ctx.textAlign = "center";
-          ctx.fillText(String(options.labels[i]), x + (bw / 2), ch - 6);
+          ctx.fillStyle = "rgba(71,85,105,.85)";
+          ctx.font = "10px DM Sans, sans-serif";
+          const lbl = options.labels[i].length > 8 ? options.labels[i].slice(0, 7) + "…" : options.labels[i];
+          ctx.fillText(lbl, x + bw / 2, ch - paddingBottom + 16);
         }
       });
     }
@@ -4757,31 +5212,50 @@ ensureAuthGuard();
     function drawPieChart(canvas, values, colors, options = {}) {
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      canvas.width = canvas.clientWidth * (window.devicePixelRatio || 1);
-      canvas.height = canvas.clientHeight * (window.devicePixelRatio || 1);
-      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.scale(dpr, dpr);
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
       ctx.clearRect(0, 0, cw, ch);
       const total = values.reduce((a, b) => a + b, 0) || 1;
+      if (!values.some((v) => v > 0)) {
+        ctx.fillStyle = "rgba(100,116,139,.7)";
+        ctx.font = "12px DM Sans, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("No data", cw / 2, ch / 2);
+        return;
+      }
+      const cx = cw / 2;
+      const cy = ch / 2;
+      const radius = Math.min(cw, ch) * 0.36;
       let start = -Math.PI / 2;
       values.forEach((v, i) => {
+        if (!v) return;
         const angle = (v / total) * Math.PI * 2;
-        const mid = start + (angle / 2);
+        const mid = start + angle / 2;
         ctx.beginPath();
-        ctx.moveTo(cw / 2, ch / 2);
+        ctx.moveTo(cx, cy);
         ctx.fillStyle = colors[i % colors.length];
-        ctx.arc(cw / 2, ch / 2, Math.min(cw, ch) * 0.34, start, start + angle);
+        ctx.arc(cx, cy, radius, start, start + angle);
         ctx.closePath();
         ctx.fill();
-        if (options.showPercentLabels && v > 0) {
-          const pct = Math.round((v / total) * 100);
-          const rx = (cw / 2) + Math.cos(mid) * (Math.min(cw, ch) * 0.23);
-          const ry = (ch / 2) + Math.sin(mid) * (Math.min(cw, ch) * 0.23);
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "700 12px DM Sans";
+        // Separator line
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Percentage label inside slice
+        const pct = Math.round((v / total) * 100);
+        if (pct >= 5) {
+          const rx = cx + Math.cos(mid) * radius * 0.62;
+          const ry = cy + Math.sin(mid) * radius * 0.62;
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 12px DM Sans, sans-serif";
           ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
           ctx.fillText(`${pct}%`, rx, ry);
+          ctx.textBaseline = "alphabetic";
         }
         start += angle;
       });
@@ -4861,22 +5335,57 @@ ensureAuthGuard();
 
     function drawAllCharts() {
       const dashAttempts = getDashboardAttempts();
-      const percentages = dashAttempts.map((a) => a.percentage);
-      drawLineChart(dom.performanceTrendChart, percentages.slice(0, 12), "rgba(59,130,246,0.95)");
+      const percentages = dashAttempts.map((a) => Math.round(Number(a.percentage) || 0));
+
+      // Performance Trend — label each point with attempt student name or index
+      const perfLabels = dashAttempts.slice(0, 12).map((a, i) =>
+        (a.studentName ? a.studentName.split(" ")[0] : `#${i + 1}`)
+      );
+      drawLineChart(dom.performanceTrendChart, percentages.slice(0, 12), "rgba(59,130,246,0.95)", { labels: perfLabels });
+
+      // Attempts Chart — bar per exam showing attempt count with exam code as label
+      const examLabels = state.data.exams.map((e) => e.examCode || e.title || `Exam`);
       const countByExam = state.data.exams.map((e) => dashAttempts.filter((a) => a.examId === e.id).length);
-      drawBarChart(dom.attemptsChart, countByExam, "rgba(16,185,129,0.85)");
-      const pass = dashAttempts.filter((a) => a.percentage >= 40).length;
+      drawBarChart(dom.attemptsChart, countByExam, "rgba(16,185,129,0.85)", { labels: examLabels });
+
+      // Pass / Fail Pie Chart
+      const pass = dashAttempts.filter((a) => (Number(a.percentage) || 0) >= 40).length;
       const fail = dashAttempts.length - pass;
       drawPieChart(dom.passFailChart, [pass, fail], ["rgba(16,185,129,0.85)", "rgba(236,72,153,0.85)"]);
-      const diff = state.data.questions.reduce((acc, q) => { acc[q.difficulty] = (acc[q.difficulty] || 0) + 1; return acc; }, {});
-      drawBarChart(dom.difficultyChart, [diff.Easy || 0, diff.Medium || 0, diff.Hard || 0], "rgba(139,92,246,0.85)");
-      drawLineChart(dom.aiAccuracyChart, [70, 74, 78, 80, 82, 84], "rgba(16,185,129,0.95)");
+
+      // Difficulty Distribution — normalize keys (EASY/Easy/easy all map to "Easy")
+      const diff = state.data.questions.reduce((acc, q) => {
+        const key = String(q.difficulty || "").toLowerCase();
+        if (key === "easy") acc.Easy = (acc.Easy || 0) + 1;
+        else if (key === "medium") acc.Medium = (acc.Medium || 0) + 1;
+        else if (key === "hard") acc.Hard = (acc.Hard || 0) + 1;
+        return acc;
+      }, {});
+      drawBarChart(
+        dom.difficultyChart,
+        [diff.Easy || 0, diff.Medium || 0, diff.Hard || 0],
+        ["rgba(96,165,250,0.85)", "rgba(139,92,246,0.85)", "rgba(245,158,11,0.85)"],
+        { labels: ["Easy", "Medium", "Hard"] }
+      );
+
+      drawLineChart(dom.aiAccuracyChart, [70, 74, 78, 80, 82, 84], "rgba(16,185,129,0.95)", {
+        labels: ["W1", "W2", "W3", "W4", "W5", "W6"]
+      });
+
       setLegend(dom.legendPerformance, [{ label: "Avg Performance", color: "#3b82f6" }]);
-      setLegend(dom.legendAttempts, [{ label: "Attempts", color: "#10b981" }]);
-      setLegend(dom.legendPassFail, [{ label: "Pass", color: "#10b981" }, { label: "Fail", color: "#ec4899" }]);
-      setLegend(dom.legendDifficulty, [{ label: "Easy", color: "#60a5fa" }, { label: "Medium", color: "#8b5cf6" }, { label: "Hard", color: "#f59e0b" }]);
-      attachCanvasTooltip(dom.performanceTrendChart, percentages.slice(0, 12).map((v, i) => `Point ${i + 1}: ${v}%`));
-      attachCanvasTooltip(dom.attemptsChart, state.data.exams.map((e) => `${e.title}: ${attemptsForExam(e).length}`));
+      setLegend(dom.legendAttempts, [{ label: "Attempts per Exam", color: "#10b981" }]);
+      setLegend(dom.legendPassFail, [
+        { label: `Pass (${pass})`, color: "#10b981" },
+        { label: `Fail (${fail})`, color: "#ec4899" }
+      ]);
+      setLegend(dom.legendDifficulty, [
+        { label: `Easy (${diff.Easy || 0})`, color: "#60a5fa" },
+        { label: `Medium (${diff.Medium || 0})`, color: "#8b5cf6" },
+        { label: `Hard (${diff.Hard || 0})`, color: "#f59e0b" }
+      ]);
+
+      attachCanvasTooltip(dom.performanceTrendChart, percentages.slice(0, 12).map((v, i) => `${perfLabels[i]}: ${v}%`));
+      attachCanvasTooltip(dom.attemptsChart, state.data.exams.map((e, i) => `${e.title || examLabels[i]}: ${countByExam[i]} attempts`));
       attachCanvasTooltip(dom.passFailChart, [`Pass: ${pass}`, `Fail: ${fail}`]);
       attachCanvasTooltip(dom.difficultyChart, [`Easy: ${diff.Easy || 0}`, `Medium: ${diff.Medium || 0}`, `Hard: ${diff.Hard || 0}`]);
     }
@@ -5036,6 +5545,13 @@ ensureAuthGuard();
 
     function bindEvents() {
       const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
+      document.addEventListener("click", (e) => {
+        const closeBtn = e.target.closest("#stCloseIcon") || e.target.closest("#stCancelBtn");
+        if (closeBtn) {
+          dom.modalContainer.classList.remove("settings-modal-host");
+          closeModal();
+        }
+      });
       document.addEventListener("click", (e) => {
         const btn = e.target.closest("button");
         if (!shouldBufferButton(btn)) return;
@@ -5245,6 +5761,7 @@ ensureAuthGuard();
           state.ui.pagination[key].page += dir === "next" ? 1 : -1;
           if (key === "exams") renderExams();
           if (key === "attempts") renderAttempts();
+          if (key === "proctoring") renderProctoring();
         }
       });
 
@@ -5406,13 +5923,19 @@ ensureAuthGuard();
       });
       on(dom.leaderboardModeExam, "click", async () => {
         state.ui.leaderboard.mode = "exam";
-        if (dom.leaderboardExamFilter) dom.leaderboardExamFilter.disabled = false;
+        if (dom.leaderboardExamFilter) {
+          dom.leaderboardExamFilter.style.display = "inline-block";
+          dom.leaderboardExamFilter.classList.remove("hidden");
+        }
         renderLeaderboard();
         await loadLeaderboardData();
       });
       on(dom.leaderboardModeGlobal, "click", async () => {
         state.ui.leaderboard.mode = "global";
-        if (dom.leaderboardExamFilter) dom.leaderboardExamFilter.disabled = true;
+        if (dom.leaderboardExamFilter) {
+          dom.leaderboardExamFilter.style.display = "none";
+          dom.leaderboardExamFilter.classList.add("hidden");
+        }
         renderLeaderboard();
         await loadLeaderboardData();
       });
@@ -5954,6 +6477,13 @@ ensureAuthGuard();
           pg.id = "attemptsPagination";
           pg.className = "pagination";
           attemptsTableCard.appendChild(pg);
+        }
+        const proctoringTableCard = dom.proctoringBody?.closest(".table-card");
+        if (proctoringTableCard && !document.getElementById("proctoringPagination")) {
+          const pg = document.createElement("div");
+          pg.id = "proctoringPagination";
+          pg.className = "pagination";
+          proctoringTableCard.appendChild(pg);
         }
 
         bindEvents();

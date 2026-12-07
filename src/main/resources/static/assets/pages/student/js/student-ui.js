@@ -1315,6 +1315,107 @@
   };
   const isBusy = (btn) => btn?.classList.contains('is-loading');
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const searchValue = (value) => String(value ?? '').trim().toLowerCase();
+  const fieldMatches = (query, values) => !query || values.some((value) => searchValue(value).includes(query));
+  const resultExam = (row) => st.data.exams.find((exam) => String(exam.examCode || '') === String(row.examCode || '')) || null;
+  function globalSearchItems(query) {
+    const q = searchValue(query);
+    if (!q) return [];
+    const items = [];
+    (st.data.exams || []).forEach((exam) => {
+      const group = myExamGroup(exam) ? 'my-exams' : 'exams';
+      if (!fieldMatches(q, [exam.title, exam.examCode, exam.subject, exam.status, exam.durationMinutes, exam.totalMarks, group])) return;
+      items.push({
+        type: group,
+        icon: 'exams',
+        title: exam.title || exam.examCode || 'Exam',
+        meta: `${exam.examCode || 'Exam'} · ${exam.subject || statusLabel[exam.status] || exam.status || 'Exam'}`,
+        query: exam.examCode || exam.title || '',
+        code: exam.examCode || ''
+      });
+    });
+    (st.data.results || []).forEach((row) => {
+      const exam = resultExam(row);
+      if (!fieldMatches(q, [row.examCode, row.resultStatus, row.grade, row.percentage, formatDate(row.submittedAt), exam?.title, exam?.subject])) return;
+      items.push({
+        type: 'results',
+        icon: 'results',
+        title: exam?.title || row.examCode || 'Result',
+        meta: `${row.examCode || 'Exam'} · ${pct(row.percentage)} · ${row.resultStatus || (row.passed ? 'Pass' : 'Fail')}`,
+        query: row.examCode || exam?.title || '',
+        code: row.id ?? row.attemptId ?? row.examCode ?? ''
+      });
+    });
+    (st.data.certs || []).forEach((cert) => {
+      if (!fieldMatches(q, [cert.certificateId, cert.examTitle, cert.examCode, cert.studentName, cert.grade, cert.department, cert.rollNumber])) return;
+      items.push({
+        type: 'certificates',
+        icon: 'certificates',
+        title: cert.examTitle || cert.certificateId || 'Certificate',
+        meta: `${cert.certificateId || 'Certificate'} · Grade ${cert.grade || '-'}`,
+        query: cert.certificateId || cert.examTitle || cert.examCode || '',
+        code: cert.certificateId || ''
+      });
+    });
+    activeLeaderboardRows().forEach((row) => {
+      if (!fieldMatches(q, [leaderboardDisplayName(row), leaderboardDisplayId(row), row.rank, row.score, row.percentage])) return;
+      items.push({
+        type: 'leaderboard',
+        icon: 'leaderboard',
+        title: leaderboardDisplayName(row),
+        meta: `${leaderboardDisplayId(row)} · Rank #${row.rank} · ${pct(row.percentage)}`,
+        query: leaderboardDisplayName(row) || leaderboardDisplayId(row),
+        code: row.studentId || ''
+      });
+    });
+    return items.slice(0, 8);
+  }
+  function syncSearchInputs(value) {
+    const next = String(value ?? '');
+    st.q = next;
+    localStorage.setItem(K.q, st.q);
+    if (el.topSearch) el.topSearch.value = next;
+    if (el.examSearch) el.examSearch.value = next;
+    if (el.myExamSearch) el.myExamSearch.value = next;
+    if (el.resultsSearch) el.resultsSearch.value = next;
+    if (el.certificatesSearch) el.certificatesSearch.value = next;
+    if (el.leaderboardSearch) el.leaderboardSearch.value = next;
+  }
+  function renderTopSearchResults() {
+    if (!el.topSearchResults) return;
+    const q = el.topSearch?.value || st.q;
+    const items = globalSearchItems(q);
+    el.topSearchResults.classList.toggle('hidden', !searchValue(q) || !document.activeElement || document.activeElement !== el.topSearch);
+    if (!searchValue(q)) {
+      el.topSearchResults.innerHTML = '';
+      el.topSearchResults.dataset.results = '[]';
+      return;
+    }
+    el.topSearchResults.innerHTML = items.length ? items.map((item, index) => `
+      <button type="button" class="top-search-result" role="option" data-search-index="${index}">
+        <span class="top-search-result-icon">${svg(item.icon)}</span>
+        <span class="top-search-result-copy">
+          <strong>${escapeHtml(item.title)}</strong>
+          <small>${escapeHtml(item.meta)}</small>
+        </span>
+        <span class="top-search-result-section">${escapeHtml(item.type.replace('-', ' '))}</span>
+      </button>
+    `).join('') : '<div class="top-search-empty"><strong>No matches found</strong><span>Try an exam title, code, result, certificate ID, or student name.</span></div>';
+    el.topSearchResults.dataset.results = JSON.stringify(items.map((item) => ({ type: item.type, query: item.query, code: item.code })));
+  }
+  function selectTopSearchResult(index = 0) {
+    const items = JSON.parse(el.topSearchResults?.dataset.results || '[]');
+    const item = items[index];
+    const fallback = el.topSearch?.value || st.q;
+    const section = item?.type || st.sec;
+    const query = item?.query || fallback;
+    if (!query) return;
+    syncSearchInputs(query);
+    st.results.page = 1;
+    st._certPage = 1;
+    if (section) setSection(section);
+    el.topSearchResults?.classList.add('hidden');
+  }
   function setButtonBusy(btn, text) {
     if (!btn) return;
     btn.dataset.originalHtml = btn.innerHTML;
@@ -1333,7 +1434,7 @@
     if (btn?.dataset.loadingText) return btn.dataset.loadingText;
     return busyCopy[type] || 'Please wait...';
   }
-  function bind() { Object.assign(el, { sidebar: $('sidebar'), toggle: $('toggle-sidebar'), logout: $('logoutBtn'), sideNav: $('sideNav'), sidebarAvatar: $('sidebarAvatar'), sidebarName: $('sidebarName'), sidebarRole: $('sidebarRole'), topAvatar: $('topAvatar'), topName: $('topName'), topSearch: $('top-nav-search'), notifBtn: $('notifBtn'), notifCount: $('notifCount'), notifNavCount: $('notifNavCount'), notifyDrop: $('notifyDrop'), notifyDropCount: $('notifyDropCount'), notifyList: $('notifyList'), notificationTypeFilter: $('notificationTypeFilter'), markAllReadBtn: $('markAllReadBtn'), clearNotificationsBtn: $('clearNotificationsBtn'), unreadNotificationCount: $('unreadNotificationCount'), notificationStream: $('notificationStream'), scheduleDateFilter: $('scheduleDateFilter'), scheduleList: $('scheduleList'), scheduleTimeline: $('scheduleTimeline'), scheduleTodayBadge: $('scheduleTodayBadge'), kpiTodayCount: $('kpiTodayCount'), kpiTodayDesc: $('kpiTodayDesc'), kpiUpcomingCount: $('kpiUpcomingCount'), kpiUpcomingDesc: $('kpiUpcomingDesc'), kpiLiveCount: $('kpiLiveCount'), kpiLiveDesc: $('kpiLiveDesc'), kpiTotalCount: $('kpiTotalCount'), kpiTotalDesc: $('kpiTotalDesc'), btnTimelineMore: $('btnTimelineMore'), proctoringStatusGrid: $('proctoringStatusGrid'), proctoringSummaryPanel: $('proctoringSummaryPanel'), proctoringStatusBanner: $('proctoringStatusBanner'), proctoringInfoBtn: $('proctoringInfoBtn'), btnProctoringLearn: $('btnProctoringLearn'), faqAccordion: $('faqAccordion'), faqSearch: $('faqSearch'), btnSupportBannerAction: $('btnSupportBannerAction'), contactSupportForm: $('contactSupportForm'), reportIssueForm: $('reportIssueForm'), supportTabs: $$('[data-support-tab]'), supportPanels: $$('[data-support-panel]'), profileDd: $('profileDd'), profileMenuBtn: $('profileMenuBtn'), profileMenu: $('profileMenu'), profileLogout: $('profileLogout'), themeToggle: $('themeToggle'), themeButtons: $$('[data-theme-mode]', $('themeToggle')), dashStatsGrid: $('dashStatsGrid'), recentAttemptsBody: $('recentAttemptsBody'), performanceTrendChart: $('performanceTrendChart'), chartPlaceholder: $('chartPlaceholder'), refreshDashboard: $('refreshDashboard'), dashboardActionBtn: $('dashboardActionBtn'), attemptsResetBtn: $('attemptsResetBtn'), examSearch: $('examSearch'), examFilter: $('examFilter'), refreshExamsBtn: $('refreshExamsBtn'), examTabs: $$('[data-tab]'), summaryPill: $('summaryPill'), examStatusLegend: $('examStatusLegend'), unregisteredGrid: $('unregisteredGrid'), upcomingGrid: $('upcomingGrid'), closedGrid: $('closedGrid'), unregisteredCount: $('unregisteredCount'), upcomingCount: $('upcomingCount'), closedCount: $('closedCount'), myExamSearch: $('myExamSearch'), myExamFilter: $('myExamFilter'), myExamTabs: $$('[data-my-tab]'), myExamSummaryPill: $('myExamSummaryPill'), registeredGrid: $('registeredGrid'), resumeMyGrid: $('resumeMyGrid'), completedGrid: $('completedGrid'), reexamGrid: $('reexamGrid'), registeredCount: $('registeredCount'), resumeMyCount: $('resumeMyCount'), completedMyCount: $('completedMyCount'), reexamCount: $('reexamCount'), resultsSummaryGrid: $('resultsSummaryGrid'), resultsFilter: $('resultsFilter'), resultsFilterBtn: $('resultsFilterBtn'), resultsSearch: $('resultsSearch'), resultsResetBtn: $('resultsResetBtn'), resultsBody: $('resultsBody'), resultsPageInfo: $('resultsPageInfo'), resultsPagination: $('resultsPagination'), certificatesSummaryGrid: $('certificatesSummaryGrid'), certificatesFilter: $('certificatesFilter'), certificatesSearch: $('certificatesSearch'), certificatesResetBtn: $('certificatesResetBtn'), certificatesGrid: $('certificatesGrid'), leaderboardModeToggle: $('leaderboardModeToggle'), leaderboardModeButtons: $$('[data-leaderboard-mode]', $('leaderboardModeToggle')), leaderboardSearch: $('leaderboardSearch'), leaderboardSort: $('leaderboardSort'), leaderboardRefresh: $('leaderboardRefresh'), leaderboardSummaryGrid: $('leaderboardSummaryGrid'), leaderboardExamFilter: $('leaderboardExamFilter'), yourRankCard: $('yourRankCard'), podiumGrid: $('podiumGrid'), leaderboardBody: $('leaderboardBody'), analyticsCards: $('analyticsCards'), analyticsLineChart: $('analyticsLineChart'), analyticsBarChart: $('analyticsBarChart'), analyticsDonutChart: $('analyticsDonutChart'), analyticsTrendFilter: $('analyticsTrendFilter'), analyticsPassFilter: $('analyticsPassFilter'), analyticsMixFilter: $('analyticsMixFilter'), editProfileBtn: $('editProfileBtn'), profileForm: $('profileForm'), profilePhotoPreview: $('profilePhotoPreview'), profilePhotoName: $('profilePhotoName'), profileEditorModal: $('profileEditorModal'), profileEditorClose: $('profileEditorClose'), profileEditorForm: $('profileEditorForm'), profileEditorCancel: $('profileEditorCancel'), profileEditorSave: $('profileEditorSave'), profileEditorPhotoInput: $('profileEditorPhotoInput'), profileEditorPhotoUploadBtn: $('profileEditorPhotoUploadBtn'), profileEditorPhotoRemoveBtn: $('profileEditorPhotoRemoveBtn'), profileEditorPhotoPreview: $('profileEditorPhotoPreview'), profileEditorPhotoCircle: $('profileEditorPhotoCircle'), profileEditorPhotoName: $('profileEditorPhotoName'), detailModal: $('detailModal'), detailModalKicker: $('detailModalKicker'), detailModalTitle: $('detailModalTitle'), detailModalBody: $('detailModalBody'), detailModalFoot: $('detailModalFoot'), detailModalClose: $('detailModalCloseBtn'), detailModalTitleIcon: $('detailModalTitleIcon'), examVerificationModal: $('examVerificationModal'), examVerificationClose: $('examVerificationClose'), examVerificationTitle: $('examVerificationTitle'), examVerificationSubtitle: $('examVerificationSubtitle'), examVerificationBody: $('examVerificationBody'), examVerificationFoot: $('examVerificationFoot'), examStepper: $('examStepper'), examSecurityIndicators: $('examSecurityIndicators'), toastStack: $('toastStack'), liveClock: $('liveClock') }); }
+  function bind() { Object.assign(el, { sidebar: $('sidebar'), toggle: $('toggle-sidebar'), logout: $('logoutBtn'), sideNav: $('sideNav'), sidebarAvatar: $('sidebarAvatar'), sidebarName: $('sidebarName'), sidebarRole: $('sidebarRole'), topAvatar: $('topAvatar'), topName: $('topName'), topSearch: $('top-nav-search'), topSearchResults: $('topSearchResults'), notifBtn: $('notifBtn'), topSettingsBtn: $('topSettingsBtn'), notifCount: $('notifCount'), notifNavCount: $('notifNavCount'), notifyDrop: $('notifyDrop'), notifyDropCount: $('notifyDropCount'), notifyList: $('notifyList'), notificationTypeFilter: $('notificationTypeFilter'), markAllReadBtn: $('markAllReadBtn'), clearNotificationsBtn: $('clearNotificationsBtn'), unreadNotificationCount: $('unreadNotificationCount'), notificationStream: $('notificationStream'), scheduleDateFilter: $('scheduleDateFilter'), scheduleList: $('scheduleList'), scheduleTimeline: $('scheduleTimeline'), scheduleTodayBadge: $('scheduleTodayBadge'), kpiTodayCount: $('kpiTodayCount'), kpiTodayDesc: $('kpiTodayDesc'), kpiUpcomingCount: $('kpiUpcomingCount'), kpiUpcomingDesc: $('kpiUpcomingDesc'), kpiLiveCount: $('kpiLiveCount'), kpiLiveDesc: $('kpiLiveDesc'), kpiTotalCount: $('kpiTotalCount'), kpiTotalDesc: $('kpiTotalDesc'), btnTimelineMore: $('btnTimelineMore'), proctoringStatusGrid: $('proctoringStatusGrid'), proctoringSummaryPanel: $('proctoringSummaryPanel'), proctoringStatusBanner: $('proctoringStatusBanner'), proctoringInfoBtn: $('proctoringInfoBtn'), btnProctoringLearn: $('btnProctoringLearn'), faqAccordion: $('faqAccordion'), faqSearch: $('faqSearch'), btnSupportBannerAction: $('btnSupportBannerAction'), contactSupportForm: $('contactSupportForm'), reportIssueForm: $('reportIssueForm'), supportTabs: $$('[data-support-tab]'), supportPanels: $$('[data-support-panel]'), profileDd: $('profileDd'), profileMenuBtn: $('profileMenuBtn'), profileMenu: $('profileMenu'), profileLogout: $('profileLogout'), themeToggle: $('themeToggle'), themeButtons: $$('[data-theme-mode]', $('themeToggle')), dashStatsGrid: $('dashStatsGrid'), recentAttemptsBody: $('recentAttemptsBody'), performanceTrendChart: $('performanceTrendChart'), chartPlaceholder: $('chartPlaceholder'), refreshDashboard: $('refreshDashboard'), dashboardActionBtn: $('dashboardActionBtn'), attemptsResetBtn: $('attemptsResetBtn'), examSearch: $('examSearch'), examFilter: $('examFilter'), refreshExamsBtn: $('refreshExamsBtn'), examTabs: $$('[data-tab]'), summaryPill: $('summaryPill'), examStatusLegend: $('examStatusLegend'), unregisteredGrid: $('unregisteredGrid'), upcomingGrid: $('upcomingGrid'), closedGrid: $('closedGrid'), unregisteredCount: $('unregisteredCount'), upcomingCount: $('upcomingCount'), closedCount: $('closedCount'), myExamSearch: $('myExamSearch'), myExamFilter: $('myExamFilter'), myExamTabs: $$('[data-my-tab]'), myExamSummaryPill: $('myExamSummaryPill'), registeredGrid: $('registeredGrid'), resumeMyGrid: $('resumeMyGrid'), completedGrid: $('completedGrid'), reexamGrid: $('reexamGrid'), registeredCount: $('registeredCount'), resumeMyCount: $('resumeMyCount'), completedMyCount: $('completedMyCount'), reexamCount: $('reexamCount'), resultsSummaryGrid: $('resultsSummaryGrid'), resultsFilter: $('resultsFilter'), resultsFilterBtn: $('resultsFilterBtn'), resultsSearch: $('resultsSearch'), resultsResetBtn: $('resultsResetBtn'), resultsBody: $('resultsBody'), resultsPageInfo: $('resultsPageInfo'), resultsPagination: $('resultsPagination'), certificatesSummaryGrid: $('certificatesSummaryGrid'), certificatesFilter: $('certificatesFilter'), certificatesSearch: $('certificatesSearch'), certificatesResetBtn: $('certificatesResetBtn'), certificatesGrid: $('certificatesGrid'), leaderboardModeToggle: $('leaderboardModeToggle'), leaderboardModeButtons: $$('[data-leaderboard-mode]', $('leaderboardModeToggle')), leaderboardSearch: $('leaderboardSearch'), leaderboardSort: $('leaderboardSort'), leaderboardRefresh: $('leaderboardRefresh'), leaderboardSummaryGrid: $('leaderboardSummaryGrid'), leaderboardExamFilter: $('leaderboardExamFilter'), yourRankCard: $('yourRankCard'), podiumGrid: $('podiumGrid'), leaderboardBody: $('leaderboardBody'), analyticsCards: $('analyticsCards'), analyticsLineChart: $('analyticsLineChart'), analyticsBarChart: $('analyticsBarChart'), analyticsDonutChart: $('analyticsDonutChart'), analyticsTrendFilter: $('analyticsTrendFilter'), analyticsPassFilter: $('analyticsPassFilter'), analyticsMixFilter: $('analyticsMixFilter'), editProfileBtn: $('editProfileBtn'), profileForm: $('profileForm'), profilePhotoPreview: $('profilePhotoPreview'), profilePhotoName: $('profilePhotoName'), profileEditorModal: $('profileEditorModal'), profileEditorClose: $('profileEditorClose'), profileEditorForm: $('profileEditorForm'), profileEditorCancel: $('profileEditorCancel'), profileEditorSave: $('profileEditorSave'), profileEditorPhotoInput: $('profileEditorPhotoInput'), profileEditorPhotoUploadBtn: $('profileEditorPhotoUploadBtn'), profileEditorPhotoRemoveBtn: $('profileEditorPhotoRemoveBtn'), profileEditorPhotoPreview: $('profileEditorPhotoPreview'), profileEditorPhotoCircle: $('profileEditorPhotoCircle'), profileEditorPhotoName: $('profileEditorPhotoName'), detailModal: $('detailModal'), detailModalKicker: $('detailModalKicker'), detailModalTitle: $('detailModalTitle'), detailModalBody: $('detailModalBody'), detailModalFoot: $('detailModalFoot'), detailModalClose: $('detailModalCloseBtn'), detailModalTitleIcon: $('detailModalTitleIcon'), examVerificationModal: $('examVerificationModal'), examVerificationClose: $('examVerificationClose'), examVerificationTitle: $('examVerificationTitle'), examVerificationSubtitle: $('examVerificationSubtitle'), examVerificationBody: $('examVerificationBody'), examVerificationFoot: $('examVerificationFoot'), examStepper: $('examStepper'), examSecurityIndicators: $('examSecurityIndicators'), toastStack: $('toastStack'), liveClock: $('liveClock') }); }
   function hydrateIcons(root = document) {
     $$('[data-icon]', root).forEach((node) => {
       const name = node.dataset.icon;
@@ -1530,6 +1631,7 @@
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       accessImageData = dataUrl;
+      st.examUi.imageData = dataUrl;
       stopAccessCamera();
       renderExamAccessStep(exam);
     }
@@ -1537,6 +1639,7 @@
 
   function retakeAccessPhoto(exam) {
     accessImageData = '';
+    st.examUi.imageData = '';
     renderExamAccessStep(exam);
   }
 
@@ -1897,6 +2000,8 @@
 
   function renderVerificationStep3() {
     const form = st.examUi.form || {};
+    const mode = st.examUi.mode || 'start';
+    const actionText = mode === 'start' ? 'start this exam' : 'register for this exam';
     const photoHtml = st.examUi.imageData
       ? `<img class="ev-review-photo" src="${st.examUi.imageData}" alt="Captured photo">`
       : `<div class="ev-review-photo ev-review-photo--empty"><span>📷</span><small>No photo</small></div>`;
@@ -1925,7 +2030,7 @@
         <label class="ev-confirm-check ${form.registrationConfirmed ? 'is-checked' : ''}">
           <input id="examRegistrationConfirmed" type="checkbox" ${form.registrationConfirmed ? 'checked' : ''}>
           <span class="ev-confirm-check-box" aria-hidden="true"></span>
-          <span>I confirm that all details are correct and I am ready to register for this exam.</span>
+          <span>I confirm that all details are correct and I am ready to ${actionText}.</span>
         </label>
       </div>`;
   }
@@ -2114,8 +2219,8 @@
       (step === 5 && isPhase2 && !isStep5Valid());
     const isLastStep = step === maxStep;
     const primaryLabel = isLastStep
-      ? (isPhase2 ? 'Complete Phase 2 Registration' : 'Confirm Registration')
-      : (step === 3 && !isPhase2 ? 'Confirm & Register' : 'Next Step →');
+      ? (isPhase2 ? 'Complete Phase 2 Registration' : (mode === 'start' ? 'Confirm & Start Exam' : 'Confirm Registration'))
+      : 'Next Step →';
     el.examVerificationFoot.innerHTML = `
       <button class="btn ghost" type="button" data-verification-nav="close">Close</button>
       <button class="btn ghost" type="button" data-verification-nav="back" ${prevDisabled ? 'disabled' : ''}>← Back</button>
@@ -2210,14 +2315,18 @@
     try {
       if (isPhase2) {
         const verificationData = {
-          verificationCode: st.examUi.form.phase2VerificationCode
+          verificationCode: st.examUi.form.phase2VerificationCode,
+          imageData: st.examUi.imageData
         };
         await apiRequest(`/student/exam/register-phase2/${encodeURIComponent(code)}`, {
           method: 'POST',
           body: JSON.stringify(verificationData)
         });
       } else {
-        await apiRequest(`/student/exam/register/${encodeURIComponent(code)}`, { method: 'POST' });
+        await apiRequest(`/student/exam/register/${encodeURIComponent(code)}`, {
+          method: 'POST',
+          body: JSON.stringify({ imageData: st.examUi.imageData })
+        });
       }
     } catch (error) {
       console.error('Failed to register exam in backend:', error);
@@ -2252,8 +2361,9 @@
   }
   async function ensureExamAttempt(code) {
     if (!code) return;
+    const imgData = st.examUi.imageData || accessImageData || '';
     let attemptId = st.examAttemptIds[code] || null;
-    if (attemptId && await isActiveAttempt(attemptId)) return attemptId;
+    if (attemptId && !imgData && await isActiveAttempt(attemptId)) return attemptId;
     if (attemptId) {
       delete st.examAttemptIds[code];
       save(K.ea, st.examAttemptIds);
@@ -2271,8 +2381,12 @@
     for (const path of startPaths) {
       try {
         started = await apiRequest(path, {
-          method: path.includes('/student/exam/start/') ? 'POST' : 'POST',
-          body: path === '/exam/start' ? JSON.stringify(payload) : undefined
+          method: 'POST',
+          body: JSON.stringify({
+            studentId: payload.studentId,
+            examCode: code,
+            imageData: imgData
+          })
         });
         break;
       } catch (error) {
@@ -2314,6 +2428,20 @@
       window.location.href = `exam/exam.html?code=${encodeURIComponent(code)}&attemptId=${encodeURIComponent(attemptId)}`;
     }
   }
+  async function completeExamVerificationAndStart(code) {
+    if (!code) return;
+    try {
+      await apiRequest(`/student/exam/register/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        body: JSON.stringify({ imageData: st.examUi.imageData })
+      });
+      st.examRegistration[code] = true;
+      save(K.er, st.examRegistration);
+    } catch (error) {
+      console.warn('Registration check failed, attempting to start anyway:', error);
+    }
+    await startVerifiedExam(code);
+  }
   async function navigateToExamPage(code) {
     if (!code) {
       toast('Navigation failed', 'Exam code is missing. Please try again.', 'warn');
@@ -2333,7 +2461,45 @@
     }
     window.location.href = `exam/exam.html?code=${encodeURIComponent(code)}&attemptId=${encodeURIComponent(attemptId)}`;
   }
-  function setSection(sec) { st.sec = sec; localStorage.setItem(K.sec, sec); $$('.section').forEach(s => s.classList.toggle('active', s.id === sec)); $$('.nav-link[data-section]').forEach(b => b.classList.toggle('active', b.dataset.section === sec)); updateTopPlaceholder(); if (isMobile()) closeSidebar(); if (!booting) refresh(); }
+  function openSettingsModal() {
+    const modal = $('settingsModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    const profileName = st.profile.fullName || 'Student';
+    const profileDept = st.profile.department || 'Department';
+    const avatarSrc = st.profile.profilePhoto ? `/api/profile/photo/${st.profile.profilePhoto}` : 'assets/core/img/default-avatar.png';
+    const settingsName = $('settingsName');
+    const settingsRole = $('settingsRole');
+    const settingsAvatar = $('settingsAvatar');
+    if (settingsName) settingsName.textContent = profileName;
+    if (settingsRole) settingsRole.textContent = `${profileDept} Learner`;
+    if (settingsAvatar) settingsAvatar.src = avatarSrc;
+  }
+  function closeSettingsModal() {
+    const modal = $('settingsModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  }
+  function setSection(sec) {
+    if (sec === 'settings') {
+      openSettingsModal();
+      if (st.sec === 'settings') {
+        st.sec = 'dashboard';
+        $$('.section').forEach(s => s.classList.toggle('active', s.id === 'dashboard'));
+      }
+      return;
+    }
+    st.sec = sec;
+    localStorage.setItem(K.sec, sec);
+    $$('.section').forEach(s => s.classList.toggle('active', s.id === sec));
+    $$('.nav-link[data-section]').forEach(b => b.classList.toggle('active', b.dataset.section === sec));
+    updateTopPlaceholder();
+    if (isMobile()) closeSidebar();
+    if (!booting) refresh();
+  }
   function openNotificationTarget(targetUrl) {
     const resolved = getCurrentStudentViewTarget(targetUrl);
     if (!resolved) return;
@@ -2456,28 +2622,28 @@
     syncProfilePhotoPreview();
   }
   function applySettings() { save(K.s, st.settings); document.body.classList.toggle('student-compact', !!st.settings.compactDensity); document.body.classList.toggle('student-contrast', !!st.settings.highContrast); const t = $$('.toggle-row input[type="checkbox"]'); if (t[0]) t[0].checked = !!st.settings.emailAlerts; if (t[1]) t[1].checked = !!st.settings.examReminders; if (t[2]) t[2].checked = !!st.settings.compactDensity; if (t[3]) t[3].checked = !!st.settings.highContrast; }
-  function resolveTheme(mode) { return mode === 'system' ? (themeQuery.matches ? 'dark' : 'light') : mode; }
+  function resolveTheme(mode) { return 'light'; }
   function chartPalette() {
-    const resolved = resolveTheme(st.theme);
-    const dark = resolved === 'dark';
+    const resolved = 'light';
+    const dark = false;
     return {
-      grid: dark ? 'rgba(82, 82, 91, 0.42)' : 'rgba(148, 163, 184, 0.18)',
-      line: dark ? '#60a5fa' : '#3b82f6',
-      lineFillStart: dark ? 'rgba(96, 165, 250, 0.30)' : 'rgba(59, 130, 246, 0.28)',
-      lineFillEnd: dark ? 'rgba(96, 165, 250, 0.03)' : 'rgba(59, 130, 246, 0.02)',
-      barTop: dark ? 'rgba(167, 139, 250, 0.96)' : 'rgba(139, 92, 246, 0.92)',
-      barBottom: dark ? 'rgba(96, 165, 250, 0.52)' : 'rgba(59, 130, 246, 0.46)',
-      text: dark ? '#f8fafc' : '#0f172a'
+      grid: 'rgba(148, 163, 184, 0.18)',
+      line: '#3b82f6',
+      lineFillStart: 'rgba(59, 130, 246, 0.28)',
+      lineFillEnd: 'rgba(59, 130, 246, 0.02)',
+      barTop: 'rgba(139, 92, 246, 0.92)',
+      barBottom: 'rgba(59, 130, 246, 0.46)',
+      text: '#0f172a'
     };
   }
-  function applyTheme(mode = st.theme) {
-    st.theme = mode;
-    localStorage.setItem(K.t, mode);
-    const resolved = resolveTheme(mode);
+  function applyTheme(mode = 'light') {
+    st.theme = 'light';
+    localStorage.setItem(K.t, 'light');
+    const resolved = 'light';
     document.documentElement.setAttribute('data-theme', resolved);
-    document.documentElement.setAttribute('data-theme-mode', mode);
+    document.documentElement.setAttribute('data-theme-mode', 'light');
     document.documentElement.style.colorScheme = resolved;
-    if (el.themeButtons) el.themeButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.themeMode === mode));
+    if (el.themeButtons) el.themeButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.themeMode === 'light'));
     if (el.analyticsLineChart || el.analyticsBarChart || el.analyticsDonutChart || el.performanceTrendChart) {
       renderAnalyticsCharts();
     }
@@ -3120,70 +3286,60 @@
     el.certificatesGrid.innerHTML = output.length ? output.map((c) => {
       const topColor = certTopColor(c);
       const isVerified = !c.revoked;
-      const verifiedHtml = isVerified 
-        ? `<span class="cert-status-badge verified">Verified</span>`
-        : `<span class="cert-status-badge revoked">Revoked</span>`;
       const name = c.studentName || st.profile.fullName || 'Koram Yashwanth Reddy';
       
       return `
-      <article class="certificate-card new-style" data-cert="${c.certificateId}">
+      <article class="certificate-card new-style" data-action="certificate-preview" data-code="${c.certificateId}">
         <div class="cert-card-preview-wrapper" style="--cert-theme: ${topColor};">
            <div class="cert-preview-inner">
-              <div class="cert-border-outer">
-                 <div class="cert-border-inner">
-                    <div class="cert-header">
-                       <h4 class="cert-brand">SEM</h4>
-                       <div class="cert-subtitle">Certificate of Achievement</div>
-                    </div>
-                    <div class="cert-body">
-                       <p class="cert-text">This is to certify that</p>
-                       <h2 class="cert-name">${name}</h2>
-                       <p class="cert-text">has successfully completed the exam</p>
-                       <h3 class="cert-exam-title">${c.examTitle}</h3>
-                    </div>
-                    <div class="cert-footer">
-                       <div class="cert-signature">
-                          <div class="cert-sig-line">Signature</div>
-                       </div>
-                       <div class="cert-seal">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="${topColor}"><path d="M12 2L15 8l6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z"/></svg>
-                       </div>
-                    </div>
-                 </div>
-              </div>
+             <div class="cert-preview-header">
+               <span class="cert-preview-brand">SEM</span>
+             </div>
+             <div class="cert-preview-body">
+               <span class="cert-preview-achievement">CERTIFICATE OF ACHIEVEMENT</span>
+               <span class="cert-preview-certify">This is to certify that</span>
+               <strong class="cert-preview-name">${name}</strong>
+               <span class="cert-preview-certify">has successfully completed the exam</span>
+               <strong class="cert-preview-exam">${c.examTitle}</strong>
+             </div>
+             <div class="cert-preview-footer">
+               <div class="cert-preview-seal">
+                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                   <circle cx="12" cy="12" r="10" fill="#ecfdf5"/>
+                   <polyline points="8 12 11 15 16 9" />
+                 </svg>
+               </div>
+             </div>
+           </div>
+           <!-- Hover Action Overlay -->
+           <div class="cert-hover-overlay">
+             <button class="cert-overlay-btn btn-preview" data-action="certificate-preview" data-code="${c.certificateId}" title="Preview Certificate" type="button">
+               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+             </button>
+             <button class="cert-overlay-btn btn-download" data-action="certificate-download" data-code="${c.certificateId}" title="Download PDF" type="button">
+               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+             </button>
            </div>
         </div>
 
         <div class="cert-card-details">
-           ${verifiedHtml}
-           <h3 class="cert-detail-title">${c.examTitle}</h3>
-           <div class="cert-detail-id">${c.certificateId}</div>
-           
-           <div class="cert-meta-row">
-             <div class="cert-meta-date">
-               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-               Issued: ${formatDate(c.issuedAt)}
-             </div>
-             <div class="cert-meta-grade">
-               <span>Grade</span>
-               <strong>${c.grade}</strong>
-             </div>
-           </div>
-
-           <div class="cert-card-actions">
-              <button class="cert-action-btn" data-action="certificate-preview" data-code="${c.certificateId}" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                Preview
-              </button>
-              <button class="cert-action-btn cert-action-download" data-action="certificate-download" data-code="${c.certificateId}" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download
-              </button>
-              <button class="cert-action-btn" data-action="certificate-verify" data-code="${c.certificateId}" type="button">
-                Verify
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </button>
-           </div>
+          <div class="cert-details-main">
+            <div class="cert-details-left">
+              ${isVerified 
+                ? `<span class="cert-status-badge verified"><span class="status-dot">●</span> Verified</span>`
+                : `<span class="cert-status-badge revoked"><span class="status-dot">●</span> Revoked</span>`}
+              <h3 class="cert-detail-title">${c.examTitle}</h3>
+              <div class="cert-detail-id">${c.certificateId}</div>
+            </div>
+            <div class="cert-details-right">
+              <span class="cert-grade-label">GRADE</span>
+              <strong class="cert-grade-value">${c.grade}</strong>
+            </div>
+          </div>
+          <div class="cert-card-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Issued: ${formatDate(c.issuedAt)}</span>
+          </div>
         </div>
       </article>`;
     }).join('') : `
@@ -3292,65 +3448,117 @@
         <span class="rank-chip ${badgeInfo.tone}">${badgeInfo.label}</span>
       </div>
       <div class="rank-spotlight-stats">
-        <div class="rank-stat"><span>Score</span><strong>${fmtScore(user.score)}</strong></div>
-        <div class="rank-stat"><span>Percentage</span><strong>${pct(user.percentage)}</strong></div>
-        <div class="rank-stat"><span>Mode</span><strong>${st.leaderboard.mode === 'global' ? 'Global' : 'Exam'}</strong></div>
+        <div class="rank-stat"><span>Score</span><strong style="font-weight: 500;">${fmtScore(user.score)}</strong></div>
+        <div class="rank-stat"><span>Percentage</span><strong style="font-weight: 500;">${pct(user.percentage)}</strong></div>
+        <div class="rank-stat"><span>Mode</span><strong style="font-weight: 500;">${st.leaderboard.mode === 'global' ? 'Global' : 'Exam'}</strong></div>
       </div>
     `;
     return user;
   }
 
   function renderPodium(rows) {
-    const podium = rows.slice(0, 3);
-    const medals = ['gold', 'silver', 'bronze'];
-    const podiumTitles = ['1st Place', '2nd Place', '3rd Place'];
-    el.podiumGrid.innerHTML = podium.length ? podium.map((row, idx) => {
-      const current = row.studentId === st.currentUserId;
-      const badgeInfo = leaderboardBadge(row.percentage);
-      return `
-        <article class="card podium-card podium-${medals[idx]} ${current ? 'is-current-user' : ''}" data-detail="leader" data-code="${row.studentId}" style="animation-delay:${idx * 90}ms">
-          <div class="podium-top">
-            <div class="podium-medal medal-${medals[idx]}">${idx + 1}</div>
-            <span class="podium-place">${podiumTitles[idx]}</span>
-          </div>
-          <div class="podium-avatar">${initials(row.studentName)}</div>
-          <h3>${leaderboardDisplayName(row)}</h3>
-          <p class="podium-student-id">${leaderboardDisplayId(row)}</p>
-          <p>${fmtScore(row.score)} score points</p>
-          <div class="podium-meta">
-            <strong>${pct(row.percentage)}</strong>
-            <span class="performance-badge ${badgeInfo.tone}">${badgeInfo.label}</span>
-          </div>
-        </article>
-      `;
-    }).join('') : `<article class="card empty-card leaderboard-empty"><h3>No podium data</h3><p>Search or refresh to surface ranking data.</p></article>`;
+    const top3 = rows.slice(0, 3);
+    el.podiumGrid.innerHTML = '';
+
+    // We want physical order: Rank 2 on Left, Rank 1 in Center, Rank 3 on Right
+    // So indices in top3: [1, 0, 2]
+    const podiumOrder = [1, 0, 2];
+
+    podiumOrder.forEach(idx => {
+        const c = top3[idx];
+        if (!c) return;
+
+        const rank = idx + 1;
+        const current = c.studentId === st.currentUserId;
+        let rankClass = 'first podium-gold';
+        let badgeText = 'TOP PERFORMER';
+        let badgeTone = 'blue-badge';
+        let containerStyle = 'order: 2; height: 320px; border: 2px solid rgba(59, 130, 246, 0.6); box-shadow: 0 18px 38px rgba(59, 130, 246, 0.14);';
+        let avatarBg = 'linear-gradient(135deg, #3b82f6, #1d4ed8)';
+        let scoreBgStyle = 'background: rgba(59, 130, 246, 0.08); color: #2563eb;';
+
+        if (rank === 2) {
+            rankClass = 'second podium-silver';
+            badgeText = 'EXCELLENT';
+            badgeTone = 'purple-badge';
+            containerStyle = 'order: 1; height: 280px;';
+            avatarBg = 'linear-gradient(135deg, #a78bfa, #7c3aed)';
+            scoreBgStyle = 'background: rgba(139, 92, 246, 0.08); color: #7c3aed;';
+        } else if (rank === 3) {
+            rankClass = 'third podium-bronze';
+            badgeText = 'GREAT';
+            badgeTone = 'cyan-badge';
+            containerStyle = 'order: 3; height: 260px;';
+            avatarBg = 'linear-gradient(135deg, #67e8f9, #0891b2)';
+            scoreBgStyle = 'background: rgba(6, 182, 212, 0.08); color: #0891b2;';
+        }
+
+        const card = document.createElement('div');
+        card.className = `podium-card ${rankClass} ${current ? 'is-current-user' : ''}`;
+        card.style = `
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 24px 16px;
+            text-align: center;
+            position: relative;
+            width: 210px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s ease;
+            ${containerStyle}
+        `;
+
+        card.innerHTML = `
+            <div class="rank-badge-podium" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 500; background: ${rank === 1 ? '#2563eb' : (rank === 2 ? '#6b7280' : '#b45309')}; color: #fff; font-size: 13px; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 10px rgba(0,0,0,0.15);">${rank}</div>
+            <div class="podium-avatar-initials" style="width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; color: #fff; background: ${avatarBg}; margin-bottom: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1);">${initials(c.studentName)}</div>
+            <h3 style="margin-bottom: 2px; font-size: 15px; font-weight: 700; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; width: 100%;">${leaderboardDisplayName(c)}</h3>
+            <div style="font-size: 11px; color: var(--text-tertiary); margin-bottom: 14px;">${leaderboardDisplayId(c)}</div>
+            <div style="padding: 6px 16px; border-radius: 12px; font-size: 22px; font-weight: 500; line-height: 1; margin-bottom: 12px; ${scoreBgStyle}">${c.percentage.toFixed(1)}%<div style="font-size: 9px; font-weight: 500; text-transform: uppercase; margin-top: 2px; letter-spacing: 0.05em; opacity: 0.85;">Score</div></div>
+            <div class="status-badge ${badgeTone}" style="font-size: 9px; padding: 4px 10px; border-radius: 20px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; ${rank === 1 ? 'background: #2563eb; color: #fff;' : 'background: rgba(0,0,0,0.05); color: var(--text-secondary);'}">${current ? 'YOU' : badgeText}</div>
+        `;
+        el.podiumGrid.appendChild(card);
+    });
+    if (top3.length === 0) {
+      el.podiumGrid.innerHTML = `<div class="leaderboard-empty" style="width: 100%; text-align: center; padding: 32px; color: var(--text-tertiary);">No podium data available.</div>`;
+    }
   }
 
   function renderTable(rows) {
     el.leaderboardBody.innerHTML = rows.length ? rows.map((row, index) => {
+      const rank = index + 1;
       const current = row.studentId === st.currentUserId;
       const badgeInfo = leaderboardBadge(row.percentage);
+      let rankCol = `<span class="rank-text" style="font-weight: 500; color: var(--text-tertiary)">#${rank}</span>`;
+      if (rank === 1) rankCol = `<span class="rank-text" style="font-weight: 500; color: #2563eb">#1</span>`;
+      else if (rank === 2) rankCol = `<span class="rank-text" style="font-weight: 500; color: #6b7280">#2</span>`;
+      else if (rank === 3) rankCol = `<span class="rank-text" style="font-weight: 500; color: #b45309">#3</span>`;
+
       return `
         <tr class="clickable-row leaderboard-row ${current ? 'is-current-user' : ''}" data-detail="leader" data-code="${row.studentId}">
-          <td><strong>#${index + 1}</strong></td>
-          <td>
-            <div class="leaderboard-student">
-              <span class="leaderboard-avatar">${initials(row.studentName)}</span>
-              <div>
-                <strong>${leaderboardDisplayName(row)}</strong>
-                <small class="leaderboard-student-id">${leaderboardDisplayId(row)}</small>
-                ${current ? '<span class="leaderboard-me-tag">You</span>' : ''}
+          <td style="vertical-align: middle;">${rankCol}</td>
+          <td style="vertical-align: middle;">
+            <div class="leaderboard-student" style="display: flex; align-items: center; gap: 12px;">
+              <span class="avatar-initials" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; color: #fff; background: linear-gradient(135deg, #4f46e5, #06b6d4); flex-shrink:0;">${initials(row.studentName)}</span>
+              <div style="display: flex; flex-direction: column;">
+                <strong style="font-weight: 500; color: var(--text-primary); font-size: 13.5px">${leaderboardDisplayName(row)}</strong>
+                <small class="leaderboard-student-id" style="font-size: 10px; color: var(--text-tertiary);">${leaderboardDisplayId(row)}</small>
+                ${current ? '<span class="leaderboard-me-tag" style="background:#2563eb; color:#fff; font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 500; display: inline-block; align-self: flex-start; margin-top:2px;">You</span>' : ''}
               </div>
             </div>
           </td>
-          <td>${fmtScore(row.score)}</td>
-          <td>${pct(row.percentage)}</td>
-          <td>
-            <div class="leaderboard-performance">
-              <div class="leaderboard-progress"><span style="width:${clamp(row.percentage, 8, 100)}%"></span></div>
-              <div class="leaderboard-performance-row">
+          <td style="font-family: monospace; font-weight: 500; font-size: 13px; text-align: center; vertical-align: middle;">${Number(row.score).toFixed(1)}</td>
+          <td style="font-weight: 500; color: #2563eb; text-align: center; vertical-align: middle;">${row.percentage.toFixed(1)}%</td>
+          <td style="vertical-align: middle;">
+            <div class="leaderboard-performance" style="display: flex; flex-direction: column; gap: 4px; min-width: 140px;">
+              <div class="leaderboard-progress" style="width: 100%; height: 6px; background: rgba(0,0,0,0.06); border-radius: 3px; overflow: hidden;">
+                <span style="width:${clamp(row.percentage, 0, 100)}%; height: 100%; background: #2563eb; border-radius: 3px; display: block;"></span>
+              </div>
+              <div class="leaderboard-performance-row" style="display: flex; align-items: center; justify-content: space-between;">
                 <span class="performance-badge ${badgeInfo.tone}">${badgeInfo.label}</span>
-                <strong>${pct(row.percentage)}</strong>
               </div>
             </div>
           </td>
@@ -3381,23 +3589,26 @@
     el.leaderboardExamFilter.value = st.leaderboard.examCode || '';
   }
 
-  async function fetchExamLeaderboard(examCode) {
-    if (!examCode) return;
-    try {
-      const response = await fetch(`/api/leaderboard/exam/${encodeURIComponent(examCode)}`);
-      if (response.ok) {
-        const data = await response.json();
-        st.data.leaderboard.exam = normalizeLeaderboardRows(data);
-        renderLeaderboard();
-      } else {
+  async function fetchLeaderboard() {
+    const mode = st.leaderboard.mode || 'global';
+    let path = '/leaderboard/global';
+    if (mode === 'exam') {
+      const examCode = st.leaderboard.examCode;
+      if (!examCode) {
         st.data.leaderboard.exam = [];
         renderLeaderboard();
+        return;
       }
-    } catch (err) {
-      console.error('Failed to fetch exam leaderboard:', err);
-      st.data.leaderboard.exam = [];
-      renderLeaderboard();
+      path = `/leaderboard/exam/${encodeURIComponent(examCode)}`;
     }
+    try {
+      const data = await apiRequest(path);
+      st.data.leaderboard[mode] = normalizeLeaderboardRows(data);
+    } catch (err) {
+      console.error(`Failed to fetch ${mode} leaderboard:`, err);
+      st.data.leaderboard[mode] = [];
+    }
+    renderLeaderboard();
   }
 
   function renderLeaderboard() {
@@ -4184,6 +4395,9 @@
   function setSupportTab(tab) {
     $$('.support-tabs-grid .support-tab-card').forEach((btn) => btn.classList.toggle('active', btn.dataset.supportTab === tab));
     $$('.support-panel', document).forEach((panel) => panel.classList.toggle('active', panel.dataset.supportPanel === tab));
+    if (tab === 'tickets') {
+      renderMyTickets();
+    }
   }
   function certificatePreviewMarkup(c) {
     const issued = formatDate(c.issuedAt);
@@ -4309,14 +4523,369 @@
     });
     return valid;
   }
+  function loadTickets() {
+    const stored = localStorage.getItem('sem_support_tickets');
+    if (stored) {
+      return JSON.parse(stored);
+    }
+    // Default high-fidelity demo tickets
+    const demo = [
+      {
+        id: 'TK-1002',
+        subject: 'Exam session disconnected abruptly',
+        category: 'technical',
+        priority: 'high',
+        status: 'Resolved',
+        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+        messages: [
+          { sender: 'student', name: 'Koram Yashwanth Reddy', message: 'My exam ended suddenly while answering question 14. Can I resume it?', time: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString() },
+          { sender: 'admin', name: 'System Administrator', message: 'Hello Koram, we checked your logs and found a temporary network dropout. We have reset your attempt status so you can resume directly from question 14. Let us know if you face further issues.', time: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000 + 47 * 60 * 1000).toISOString() },
+          { sender: 'student', name: 'Koram Yashwanth Reddy', message: 'Thank you, it worked perfectly! I was able to complete the exam.', time: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString() }
+        ]
+      },
+      {
+        id: 'TK-1049',
+        subject: 'Certificate grade correction request',
+        category: 'certificate',
+        priority: 'medium',
+        status: 'In Progress',
+        createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), // 4 hours ago
+        messages: [
+          { sender: 'student', name: 'Koram Yashwanth Reddy', message: 'My certificate lists my grade as A instead of A+. Can you verify it?', time: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString() },
+          { sender: 'admin', name: 'Support Agent', message: 'We are currently reviewing your score card and will update your certificate details shortly.', time: new Date(Date.now() - 2.5 * 60 * 60 * 1000).toISOString() }
+        ]
+      }
+    ];
+    localStorage.setItem('sem_support_tickets', JSON.stringify(demo));
+    return demo;
+  }
+
+  function renderMyTickets() {
+    const ticketsList = $('ticketsList');
+    const countBadge = $('ticketsCountBadge');
+    if (!ticketsList) return;
+    
+    const tickets = loadTickets();
+    if (countBadge) {
+      countBadge.textContent = `${tickets.length} Tickets`;
+    }
+    
+    if (tickets.length === 0) {
+      ticketsList.innerHTML = `
+        <div class="tickets-empty" style="text-align: center; padding: 48px 24px; color: var(--text-tertiary);">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="margin-bottom: 12px; opacity: 0.5;">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
+            <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
+          </svg>
+          <h4 style="margin: 0 0 4px 0; font-size: 15px; color: var(--text-primary);">No Support Tickets Yet</h4>
+          <p style="margin: 0; font-size: 13px;">Any queries you submit will be displayed here.</p>
+        </div>
+      `;
+      return;
+    }
+    
+    ticketsList.innerHTML = tickets.map((t) => {
+      let statusClass = 'info';
+      if (t.status === 'Resolved') statusClass = 'success';
+      if (t.status === 'In Progress') statusClass = 'warning';
+      
+      const lastMessage = t.messages[t.messages.length - 1];
+      const dateStr = formatDate(t.createdAt);
+      
+      return `
+        <div class="ticket-card-row" data-ticket-id="${t.id}">
+          <div class="ticket-info-block">
+            <div class="ticket-meta-row">
+              <span class="ticket-id-tag">${t.id}</span>
+              <span class="tag ${statusClass} ticket-status-tag">${t.status}</span>
+              <span class="ticket-category-tag">${t.category.toUpperCase()}</span>
+            </div>
+            <h4 class="ticket-subject-title">${escapeHtml(t.subject)}</h4>
+            <p class="ticket-latest-message">${escapeHtml(lastMessage.message)}</p>
+          </div>
+          <div class="ticket-action-block">
+            <span class="ticket-time-stamp">${dateStr}</span>
+            <button class="btn ghost small view-ticket-btn" data-action="view-ticket" data-code="${t.id}" type="button">
+              View Details
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    
+    // Add click event listeners directly inside list elements
+    $$('[data-action="view-ticket"]', ticketsList).forEach(btn => {
+      btn.addEventListener('click', (e) => {
+         e.stopPropagation();
+         openTicketDetailModal(btn.dataset.code);
+      });
+    });
+    
+    // Also make the whole row clickable
+    $$('.ticket-card-row', ticketsList).forEach(row => {
+      row.addEventListener('click', () => {
+         openTicketDetailModal(row.dataset.ticketId);
+      });
+    });
+  }
+
+  function openTicketDetailModal(ticketId) {
+    const tickets = loadTickets();
+    const ticket = tickets.find(t => t.id === ticketId);
+    if (!ticket) return;
+    renderTicketDetailModal(ticket);
+  }
+
+  function renderTicketDetailModal(ticket) {
+    const isResolved = ticket.status === 'Resolved';
+    const dateStr = formatDate(ticket.createdAt);
+    
+    let statusBadge = `<span class="tag info">${ticket.status}</span>`;
+    if (ticket.status === 'Resolved') statusBadge = `<span class="tag success">${ticket.status}</span>`;
+    if (ticket.status === 'In Progress') statusBadge = `<span class="tag warning">${ticket.status}</span>`;
+    
+    const messageThreadHtml = ticket.messages.map(m => {
+      const isStudent = m.sender === 'student';
+      const senderName = isStudent ? 'You' : m.name;
+      const msgTime = new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      
+      return `
+        <div class="ticket-chat-message ${isStudent ? 'student' : 'admin'}">
+          <div class="chat-msg-header">
+            <strong>${senderName}</strong>
+            <small>${msgTime}</small>
+          </div>
+          <div class="chat-msg-bubble">
+            <p>${escapeHtml(m.message)}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+    
+    const modalBody = `
+      <div class="ticket-modal-detail-wrapper">
+        <div class="ticket-modal-meta">
+          <div class="meta-item"><strong>Ticket ID:</strong> <span>${ticket.id}</span></div>
+          <div class="meta-item"><strong>Status:</strong> ${statusBadge}</div>
+          <div class="meta-item"><strong>Category:</strong> <span>${ticket.category.toUpperCase()}</span></div>
+          <div class="meta-item"><strong>Created:</strong> <span>${dateStr}</span></div>
+        </div>
+        
+        <div class="ticket-chat-thread-container" id="ticketChatThread">
+          ${messageThreadHtml}
+        </div>
+        
+        ${isResolved 
+          ? `<div class="ticket-resolved-notice">This ticket has been resolved. If you still have questions, please submit a new ticket.</div>`
+          : `
+            <form class="ticket-chat-reply-form" id="ticketReplyForm">
+              <input type="text" placeholder="Type your message here..." required id="ticketReplyInput" class="form-field-input" autocomplete="off">
+              <button class="btn primary small" type="submit">
+                Send
+              </button>
+            </form>
+          `
+        }
+      </div>
+    `;
+    
+    modal({
+      kicker: 'Support Ticket',
+      title: ticket.subject,
+      body: modalBody,
+      foot: `<button class="btn ghost" data-close-modal type="button">Close</button>`
+    });
+    
+    // Scroll to bottom of chat thread
+    const chatThread = $('ticketChatThread');
+    if (chatThread) {
+      chatThread.scrollTop = chatThread.scrollHeight;
+    }
+    
+    // Handle reply submit
+    const replyForm = $('ticketReplyForm');
+    if (replyForm) {
+      replyForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const replyInput = $('ticketReplyInput');
+        const replyText = replyInput.value.trim();
+        if (!replyText) return;
+        
+        const tickets = loadTickets();
+        const currentTicket = tickets.find(t => t.id === ticket.id);
+        if (currentTicket) {
+          currentTicket.messages.push({
+            sender: 'student',
+            name: st.profile.fullName || 'Koram Yashwanth Reddy',
+            message: replyText,
+            time: new Date().toISOString()
+          });
+          
+          if (currentTicket.status === 'Open') {
+            currentTicket.status = 'In Progress';
+          }
+          
+          localStorage.setItem('sem_support_tickets', JSON.stringify(tickets));
+          
+          renderTicketDetailModal(currentTicket);
+          renderMyTickets();
+          
+          simulateAdminReply(currentTicket.id, replyText);
+        }
+      });
+    }
+  }
+
+  function simulateAdminReply(ticketId, replyText) {
+    setTimeout(() => {
+      const tickets = loadTickets();
+      const currentTicket = tickets.find(t => t.id === ticketId);
+      if (!currentTicket || currentTicket.status === 'Resolved') return;
+      
+      currentTicket.messages.push({
+        sender: 'admin',
+        name: 'Support Agent',
+        message: `We have received your update regarding: "${replyText}". A support agent is investigating and will update this ticket shortly.`,
+        time: new Date().toISOString()
+      });
+      
+      localStorage.setItem('sem_support_tickets', JSON.stringify(tickets));
+      
+      const openKicker = $('detailModalKicker');
+      const openTitle = $('detailModalTitle');
+      if (openKicker && openKicker.textContent === 'Support Ticket' && openTitle && openTitle.textContent === currentTicket.subject) {
+        renderTicketDetailModal(currentTicket);
+      }
+      renderMyTickets();
+    }, 1800);
+  }
+
   function submitSupportForm(form, label) {
     if (!validateSupportForm(form)) {
       toast('Validation required', 'Please complete all required fields before submitting.', 'warn');
       return;
     }
+    
+    const formData = new FormData(form);
+    const subject = formData.get('subject') || 'No Subject';
+    const category = formData.get('issueType') || (label === 'Issue report' ? 'technical' : 'general');
+    const description = formData.get('description') || '';
+    const priority = formData.get('priority') || 'medium';
+    
+    const tickets = loadTickets();
+    const newTicket = {
+      id: `TK-${Math.floor(1000 + Math.random() * 9000)}`,
+      subject: subject,
+      category: category,
+      priority: priority,
+      status: 'Open',
+      createdAt: new Date().toISOString(),
+      messages: [
+        { sender: 'student', name: st.profile.fullName || 'Koram Yashwanth Reddy', message: description, time: new Date().toISOString() }
+      ]
+    };
+    
+    tickets.unshift(newTicket);
+    localStorage.setItem('sem_support_tickets', JSON.stringify(tickets));
+    
     form.reset();
-    toast(`${label} submitted`, 'Your request has been sent to support successfully.', 'success');
+    toast(`${label} submitted`, 'Your request has been logged successfully. Track it under My Tickets.', 'success');
+    setSupportTab('tickets');
   }
+
+  function openRaiseTicketModal(defaultType = 'support') {
+    const isSupport = defaultType === 'support';
+    
+    const bodyHtml = `
+      <form id="modalRaiseTicketForm" class="support-form proctoring-style-form" style="display: flex; flex-direction: column; gap: 16px; width: 100%;">
+        <div class="form-row-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="form-field-card" style="display: flex; flex-direction: column; gap: 4px;">
+            <label class="form-field-label" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary);">SUBJECT</label>
+            <input name="subject" type="text" placeholder="Short summary" required class="form-field-input" style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--border-subtle); padding: 0 12px; background: var(--bg-card); color: var(--text-primary); font-size: 13px;">
+          </div>
+          <div class="form-field-card" style="display: flex; flex-direction: column; gap: 4px;">
+            <label class="form-field-label" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary);">TICKET TYPE</label>
+            <select name="issueType" class="form-field-select" required style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--border-subtle); padding: 0 12px; background: var(--bg-card); color: var(--text-primary); cursor: pointer; font-size: 13px;">
+              <option value="technical" ${isSupport ? '' : 'selected'}>Technical Issue</option>
+              <option value="exam" ${isSupport ? 'selected' : ''}>Exam Query</option>
+              <option value="account">Account Access</option>
+              <option value="certificate">Certificate Correction</option>
+              <option value="general">General Support</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="form-field-card" style="display: flex; flex-direction: column; gap: 4px;">
+            <label class="form-field-label" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary);">PRIORITY</label>
+            <select name="priority" class="form-field-select" required style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--border-subtle); padding: 0 12px; background: var(--bg-card); color: var(--text-primary); cursor: pointer; font-size: 13px;">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="form-field-card" style="display: flex; flex-direction: column; gap: 4px;">
+            <label class="form-field-label" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary);">ATTACHMENT (OPTIONAL)</label>
+            <input name="attachment" type="file" class="form-field-file" style="font-size: 12px; margin-top: 6px; width: 100%; color: var(--text-secondary);">
+          </div>
+        </div>
+
+        <div class="form-field-card full-width" style="display: flex; flex-direction: column; gap: 4px;">
+          <label class="form-field-label" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary);">DESCRIPTION</label>
+          <textarea name="description" rows="4" placeholder="Explain your query in detail..." required class="form-field-textarea" style="width: 100%; border-radius: 8px; border: 1px solid var(--border-subtle); padding: 10px 12px; background: var(--bg-card); color: var(--text-primary); font-family: inherit; font-size: 13.5px; resize: none;"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;">
+          <button class="btn ghost" data-close-modal type="button">Cancel</button>
+          <button class="btn primary" type="submit">Submit Ticket</button>
+        </div>
+      </form>
+    `;
+
+    modal({
+      kicker: 'Support Portal',
+      title: isSupport ? 'Raise a Support Ticket' : 'Report System Issue',
+      body: bodyHtml,
+      foot: ''
+    });
+
+    const form = $('modalRaiseTicketForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitModalTicketForm(form, isSupport ? 'Support request' : 'Issue report');
+      });
+    }
+  }
+
+  function submitModalTicketForm(form, label) {
+    const formData = new FormData(form);
+    const subject = formData.get('subject') || 'No Subject';
+    const category = formData.get('issueType') || 'general';
+    const description = formData.get('description') || '';
+    const priority = formData.get('priority') || 'medium';
+    
+    const tickets = loadTickets();
+    const newTicket = {
+      id: `TK-${Math.floor(1000 + Math.random() * 9000)}`,
+      subject: subject,
+      category: category,
+      priority: priority,
+      status: 'Open',
+      createdAt: new Date().toISOString(),
+      messages: [
+        { sender: 'student', name: st.profile.fullName || 'Koram Yashwanth Reddy', message: description, time: new Date().toISOString() }
+      ]
+    };
+    
+    tickets.unshift(newTicket);
+    localStorage.setItem('sem_support_tickets', JSON.stringify(tickets));
+    
+    closeModal();
+    toast(`${label} submitted`, 'Your request has been logged successfully. Track it under My Tickets.', 'success');
+    setSupportTab('tickets');
+  }
+
   function handleSidebarNavigation() {
     $$('.nav-link[data-section]').forEach((btn) => btn.addEventListener('click', () => setSection(btn.dataset.section)));
     $$('[data-section-jump]').forEach((btn) => btn.addEventListener('click', () => setSection(btn.dataset.sectionJump)));
@@ -4679,10 +5248,15 @@
         return;
       }
       if (!st.examAttemptIds[code]) {
-        startVerifiedExam(code).catch((error) => {
-          console.error('Failed to prepare exam entry:', error);
-          toast('Unable to enter exam', error?.message || 'Please try again.', 'warn');
-        });
+        if (e.verificationRequired) {
+          openExamVerification(e, 'start');
+          toast('Verification required', 'Complete identity verification to enter the exam.', 'info');
+        } else {
+          startVerifiedExam(code).catch((error) => {
+            console.error('Failed to prepare exam entry:', error);
+            toast('Unable to enter exam', error?.message || 'Please try again.', 'warn');
+          });
+        }
         return;
       }
       openExamAccess(e);
@@ -4698,10 +5272,15 @@
       closeModal();
       const state = examRuntimeState(e);
       if (state.reexamEligible) {
-        startVerifiedExam(code).catch((error) => {
-          console.error('Failed to start re-exam:', error);
-          toast('Start failed', error?.message || 'Please try again.', 'warn');
-        });
+        if (e.verificationRequired) {
+          openExamVerification(e, 'start');
+          toast('Verification required', 'Complete identity verification to start your re-exam.', 'info');
+        } else {
+          startVerifiedExam(code).catch((error) => {
+            console.error('Failed to start re-exam:', error);
+            toast('Start failed', error?.message || 'Please try again.', 'warn');
+          });
+        }
       } else {
         navigateToExamPage(code).catch((error) => {
           console.error('Failed to navigate to exam page:', error);
@@ -4926,6 +5505,38 @@
     document.getElementById('mobile-sidebar-toggle')?.addEventListener('click', toggleSidebar);
     el.logout.addEventListener('click', goLogout);
     el.profileLogout.addEventListener('click', goLogout);
+    el.topSettingsBtn?.addEventListener('click', () => {
+      setSection('settings');
+    });
+    $('settingsModalCloseBtn')?.addEventListener('click', closeSettingsModal);
+    const settingsModal = $('settingsModal');
+    settingsModal?.addEventListener('click', (e) => {
+      if (e.target === settingsModal) closeSettingsModal();
+    });
+    $$('[data-settings-tab]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tab = e.currentTarget.dataset.settingsTab;
+        $$('[data-settings-tab]').forEach(b => b.classList.toggle('active', b.dataset.settingsTab === tab));
+        $$('[data-settings-panel]').forEach(p => p.classList.toggle('active', p.dataset.settingsPanel === tab));
+        const title = $('settingsTabTitle');
+        if (title) title.textContent = e.currentTarget.querySelector('span:not(.svg-icon)').textContent;
+      });
+    });
+    el.refreshDashboard?.addEventListener('click', (e) => {
+      runButtonFeedback(e.currentTarget, 'Refreshing...', async () => {
+        try {
+          await hydrateFromBackend();
+          renderCards();
+          renderAnalyticsCards();
+          renderAllTables();
+          renderAnalyticsCharts();
+          toast('Dashboard Refreshed', 'Dashboard stats and charts are up to date.', 'success');
+        } catch (err) {
+          console.error('Failed to refresh dashboard data:', err);
+          toast('Refresh Failed', 'Could not fetch updated data.', 'danger');
+        }
+      }, 420);
+    });
 
     const dpl = $('ddProfileLink');
     if (dpl) {
@@ -4981,37 +5592,55 @@
     if (el.btnTimelineMore) {
       el.btnTimelineMore.addEventListener('click', () => setSection('exams'));
     }
-    $$('.support-tabs-grid .support-tab-card').forEach((btn) => btn.addEventListener('click', () => setSupportTab(btn.dataset.supportTab)));
+    $$('.support-tabs-grid .support-tab-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.supportTab;
+        if (tab === 'contact') {
+          openRaiseTicketModal('support');
+        } else if (tab === 'report') {
+          openRaiseTicketModal('issue');
+        } else {
+          setSupportTab(tab);
+        }
+      });
+    });
     if (el.faqSearch) {
       el.faqSearch.addEventListener('input', () => renderHelpSupport());
     }
     if (el.btnSupportBannerAction) {
-      el.btnSupportBannerAction.addEventListener('click', () => setSupportTab('contact'));
+      el.btnSupportBannerAction.addEventListener('click', () => openRaiseTicketModal('support'));
     }
-    if (el.contactSupportForm) {
-      el.contactSupportForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        submitSupportForm(e.currentTarget, 'Support request');
-      });
-    }
-    if (el.reportIssueForm) {
-      el.reportIssueForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        submitSupportForm(e.currentTarget, 'Issue report');
-      });
-    }
-    $('dashboardActionBtn').addEventListener('click', (e) => runButtonFeedback(e.currentTarget, 'Opening analytics...', () => setSection('analytics'), 420));
+    $('dashboardActionBtn')?.addEventListener('click', (e) => runButtonFeedback(e.currentTarget, 'Opening analytics...', () => setSection('analytics'), 420));
     $('attemptsResetBtn').addEventListener('click', (e) => {
       runButtonFeedback(e.currentTarget, 'Resetting...', () => {
-        st.q = '';
+        syncSearchInputs('');
         localStorage.removeItem(K.q);
-        el.topSearch.value = '';
         updateTopPlaceholder();
         renderDashboardTable();
         toast('Filters reset', 'Recent attempts cleared from search.', 'info');
       }, 420);
     });
-    el.topSearch.addEventListener('input', (e) => { st.q = e.target.value; localStorage.setItem(K.q, st.q); refresh(); });
+    el.topSearch.addEventListener('input', (e) => {
+      syncSearchInputs(e.target.value);
+      st.results.page = 1;
+      st._certPage = 1;
+      renderTopSearchResults();
+      refresh();
+    });
+    el.topSearch.addEventListener('focus', renderTopSearchResults);
+    el.topSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        selectTopSearchResult(0);
+      }
+      if (e.key === 'Escape') el.topSearchResults?.classList.add('hidden');
+    });
+    el.topSearchResults?.addEventListener('mousedown', (e) => {
+      const btn = e.target.closest('[data-search-index]');
+      if (!btn) return;
+      e.preventDefault();
+      selectTopSearchResult(Number(btn.dataset.searchIndex || 0));
+    });
     el.examFilter.addEventListener('change', renderExamCatalog);
     el.examSearch.addEventListener('input', renderExamCatalog);
     el.examTabs.forEach((btn) => btn.addEventListener('click', () => {
@@ -5030,7 +5659,7 @@
     $('resultsResetBtn').addEventListener('click', (e) => {
       runButtonFeedback(e.currentTarget, 'Resetting...', () => {
         $('resultsFilter').value = 'all';
-        $('resultsSearch').value = '';
+        syncSearchInputs('');
         st.results.page = 1;
         renderResultsTable();
         toast('Results reset', 'Result filters cleared.', 'info');
@@ -5049,7 +5678,7 @@
     $('certificatesResetBtn').addEventListener('click', (e) => {
       runButtonFeedback(e.currentTarget, 'Resetting...', () => {
         $('certificatesFilter').value = 'all';
-        $('certificatesSearch').value = '';
+        syncSearchInputs('');
         st._certPage = 1;
         renderCertificateSummary();
         renderCertificates();
@@ -5061,15 +5690,14 @@
       if (st.leaderboard.mode === 'exam') {
         el.leaderboardExamFilter?.classList.remove('hidden');
         populateLeaderboardExamFilter();
-        await fetchExamLeaderboard(st.leaderboard.examCode);
       } else {
         el.leaderboardExamFilter?.classList.add('hidden');
-        renderLeaderboard();
       }
+      await fetchLeaderboard();
     }));
     el.leaderboardExamFilter?.addEventListener('change', async (e) => {
       st.leaderboard.examCode = e.target.value;
-      await fetchExamLeaderboard(st.leaderboard.examCode);
+      await fetchLeaderboard();
     });
     $('leaderboardSearch').addEventListener('input', renderLeaderboard);
     $('leaderboardSort').addEventListener('change', renderLeaderboard);
@@ -5147,10 +5775,17 @@
             if (cur === 3 && !isPhase2) {
               const exam = getActiveVerificationExam();
               if (!exam) return;
-              completeExamRegistration(exam.examCode).catch((error) => {
-                console.error('Failed to complete exam registration:', error);
-                toast('Registration failed', error?.message || 'Unable to register exam right now.', 'warn');
-              });
+              if (mode === 'start') {
+                completeExamVerificationAndStart(exam.examCode).catch((error) => {
+                  console.error('Failed to start verified exam:', error);
+                  toast('Start failed', error?.message || 'Unable to start exam right now.', 'warn');
+                });
+              } else {
+                completeExamRegistration(exam.examCode).catch((error) => {
+                  console.error('Failed to complete exam registration:', error);
+                  toast('Registration failed', error?.message || 'Unable to register exam right now.', 'warn');
+                });
+              }
               return;
             }
             // Step 5 = final step for phase2
@@ -5210,6 +5845,7 @@
       if (e.target.matches('[data-close-modal]')) closeModal();
       if (!el.profileDd.contains(e.target)) { el.profileMenu.classList.remove('open'); el.profileMenuBtn.setAttribute('aria-expanded', 'false'); }
       if (!el.notifBtn.contains(e.target) && !el.notifyDrop.contains(e.target)) el.notifyDrop.classList.remove('open');
+      if (!e.target.closest('.top-search-shell')) el.topSearchResults?.classList.add('hidden');
       if (!e.target.closest('.exam-card-menu')) closeExamCardMenus();
       if (!el.sidebar.contains(e.target) && !el.toggle.contains(e.target) && isMobile()) closeSidebar();
     });
@@ -5217,7 +5853,26 @@
     window.addEventListener('resize', () => { if (isMobile()) el.sidebar.classList.remove('collapsed'); renderAnalyticsCharts(); renderExamCatalog(); renderMyExams(); renderNotifications(); renderSchedule(); renderProctoringStatus(); if (st.sec === 'leaderboard') renderLeaderboard(); updateSidebarToggle(); });
     themeQuery.addEventListener?.('change', () => { if (st.theme === 'system') applyTheme('system'); });
   }
-  function updateTopPlaceholder() { const map = { dashboard: 'Search exams, results, certificates...', exams: 'Search exam catalog...', 'my-exams': 'Search registered exams...', results: 'Search results by exam code...', certificates: 'Search certificates...', leaderboard: 'Search student name...', analytics: 'Search metrics...', profile: 'Search profile fields...', settings: 'Search settings...', notifications: 'Search notifications...', schedule: 'Search schedules...', proctoring: 'Search proctoring status...', 'help-support': 'Search support topics...' }; el.topSearch.placeholder = map[st.sec] || map.dashboard; el.topSearch.value = st.q; }
+  function updateTopPlaceholder() {
+    const map = {
+      dashboard: 'Search exams, results, certificates...',
+      exams: 'Search exam catalog...',
+      'my-exams': 'Search registered exams...',
+      results: 'Search results by exam code...',
+      certificates: 'Search certificates...',
+      leaderboard: 'Search student name...',
+      analytics: 'Search metrics...',
+      profile: 'Search profile fields...',
+      settings: 'Search settings...',
+      notifications: 'Search notifications...',
+      schedule: 'Search schedules...',
+      proctoring: 'Search proctoring status...',
+      'help-support': 'Search support topics...'
+    };
+    el.topSearch.placeholder = map[st.sec] || map.dashboard;
+    syncSearchInputs(st.q);
+    renderTopSearchResults();
+  }
   async function init() {
     bind();
     hydrateIcons();

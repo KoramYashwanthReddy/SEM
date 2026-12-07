@@ -62,6 +62,9 @@ public class ExamRegistration {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    @Column(name = "registration_proof_url", length = 255)
+    private String registrationProofUrl;
+
     @PrePersist
     public void onCreate() {
         LocalDateTime now = LocalDateTime.now();
@@ -111,4 +114,7 @@ public class ExamRegistration {
     public void setRegisteredAt(LocalDateTime registeredAt) { this.registeredAt = registeredAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+
+    public String getRegistrationProofUrl() { return registrationProofUrl; }
+    public void setRegistrationProofUrl(String registrationProofUrl) { this.registrationProofUrl = registrationProofUrl; }
 }

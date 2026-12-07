@@ -1,15 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Sans:ital,opsz,wght@0,9..400,100..1000;1,9..400,100..1000&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 /* Global Font Family Rule Overrides */
-html, body, p, span, a, button, input, select, textarea, td, th, small, div, strong, label {
-  font-family: 'DM Sans', sans-serif !important;
-}
-
+html, body, p, span, a, button, input, select, textarea, td, th, small, div, strong, label,
 h1, h2, h3, h4, h5, h6, 
 .page-title, .modal-title, .panel-kicker, .hero-title, .nav-logo, .logo-icon,
 .rank-spotlight-header h3, .podium-card h3, .leaderboard-modal-card h4, .info-card-title,
 .result-column-title {
-  font-family: 'Playfair Display', Georgia, serif !important;
+  font-family: 'Inter', sans-serif !important;
 }
 
 /* ============================================================

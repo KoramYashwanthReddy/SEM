@@ -126,6 +126,28 @@ public class FileUploadController {
         }
     }
 
+    // 🖼️ Serve saved images (view file endpoint)
+    @GetMapping("/view")
+    public ResponseEntity<org.springframework.core.io.Resource> viewFile(@RequestParam String path) {
+        try {
+            java.nio.file.Path filePath = java.nio.file.Paths.get(path);
+            org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(filePath.toUri());
+            if (resource.exists() || resource.isReadable()) {
+                String contentType = java.nio.file.Files.probeContentType(filePath);
+                if (contentType == null) {
+                    contentType = "image/jpeg";
+                }
+                return ResponseEntity.ok()
+                        .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, contentType)
+                        .body(resource);
+            } else {
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     // 🔥 Error Handler
     private Map<String, Object> errorResponse(Exception e) {
         Map<String, Object> error = new HashMap<>();

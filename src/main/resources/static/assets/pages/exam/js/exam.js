@@ -213,6 +213,14 @@ const loadExamQuestions = async (examCode, attemptId) => {
       question.options = seededShuffle(question.options, seedFrom(examCode, attemptId, question.id, 'options'));
     }
   });
+
+  const difficultyOrder = { 'Easy': 1, 'Medium': 2, 'Hard': 3 };
+  questions.sort((a, b) => {
+    const diffA = difficultyOrder[a.difficulty] || 2;
+    const diffB = difficultyOrder[b.difficulty] || 2;
+    return diffA - diffB;
+  });
+
   return questions;
 };
 const enableStartButtonWhenConsented = () => {

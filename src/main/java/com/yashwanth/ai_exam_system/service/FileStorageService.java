@@ -82,4 +82,31 @@ public class FileStorageService {
             throw new RuntimeException("File size exceeds limit (10MB)");
         }
     }
+
+    // 📸 Save Base64 Image
+    public String saveBase64Image(String base64Data, String dirPath) throws IOException {
+        if (base64Data == null || base64Data.isBlank()) {
+            throw new IllegalArgumentException("Base64 data is empty");
+        }
+        String base64Image = base64Data.trim();
+        if (base64Image.contains(",")) {
+            base64Image = base64Image.split(",")[1];
+        }
+        // Normalize whitespace/newlines and spaces
+        base64Image = base64Image.replaceAll("\\s", "");
+        
+        byte[] imageBytes;
+        try {
+            imageBytes = java.util.Base64.getDecoder().decode(base64Image);
+        } catch (IllegalArgumentException e) {
+            // Try mime decoder as fallback for slightly malformed Base64
+            imageBytes = java.util.Base64.getMimeDecoder().decode(base64Image);
+        }
+        
+        String fileName = UUID.randomUUID() + "_captured.jpg";
+        Path path = Paths.get(dirPath, fileName);
+        Files.createDirectories(path.getParent()); // Ensure directory structure exists
+        Files.write(path, imageBytes);
+        return path.toAbsolutePath().toString();
+    }
 }

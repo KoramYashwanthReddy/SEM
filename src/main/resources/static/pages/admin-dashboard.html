@@ -113,11 +113,7 @@
             </div>
 
             <div class="nav-right">
-               <div class="theme-controls">
-                  <button class="theme-btn active" data-theme="dark">Dark</button>
-                  <button class="theme-btn" data-theme="light">Light</button>
-                  <button class="theme-btn" data-theme="system">System</button>
-               </div>
+
 
                <div class="notification-trigger" onclick="switchSection('notifications-section')">
                   <i class="fa-solid fa-bell"></i>
@@ -726,40 +722,53 @@
                </div>
 
                <!-- ROW 5: SUMMARY BOTTOM CARDS -->
-               <div class="ic-summary-row">
-                  <div class="ic-summary-card">
-                     <div class="ic-summary-left">
-                        <div class="ic-summary-icon ic-icon-blue"><i class="fa-solid fa-chart-line"></i></div>
-                        <div class="ic-summary-body">
-                           <div class="ic-summary-lbl">Overall Performance</div>
-                           <div class="ic-summary-val">Stable &amp; Improving</div>
-                           <div class="ic-summary-desc">Keep up the good work!</div>
-                        </div>
+               <div class="ic-summary-row" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px;">
+                  
+                  <!-- Card 1 -->
+                  <div class="ic-summary-card" style="background: var(--nav-bg, #fff); border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 140px; padding: 18px; position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                     <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px;">
+                        <div class="ic-summary-icon ic-icon-blue" style="width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; background: rgba(59,130,246,0.08); color: #3b82f6;"><i class="fa-solid fa-chart-line"></i></div>
+                        <div class="ic-summary-lbl" style="font-weight: 600; font-size: 12px; margin: 0; color: var(--text-secondary, #64748b);">Overall Performance</div>
                      </div>
-                     <canvas class="ic-sparkline" id="ic-spark-perf" width="100" height="36"></canvas>
-                  </div>
-                  <div class="ic-summary-card">
-                     <div class="ic-summary-left">
-                        <div class="ic-summary-icon ic-icon-green"><i class="fa-solid fa-shield-halved"></i></div>
-                        <div class="ic-summary-body">
-                           <div class="ic-summary-lbl">System Health</div>
-                           <div class="ic-summary-val ic-val-green">99.9% Operational</div>
-                           <div class="ic-summary-desc">All systems running smoothly</div>
-                        </div>
+                     <div style="z-index: 2; width: 100%;">
+                        <div class="ic-summary-val" style="font-size: 18px; font-weight: 800; margin-bottom: 2px; color: var(--text-primary, #0f172a);">Stable &amp; Improving</div>
+                        <div class="ic-summary-desc" style="font-size: 11px; margin: 0; color: var(--text-tertiary, #94a3b8);">Keep up the good work!</div>
+                      </div>
+                     <div style="position: absolute; bottom: 0; right: 0; left: 0; height: 50px; pointer-events: none; z-index: 1;">
+                        <canvas id="ic-spark-perf" style="width: 100%; height: 100%; display: block;"></canvas>
                      </div>
-                     <canvas class="ic-sparkline" id="ic-spark-health" width="100" height="36"></canvas>
                   </div>
-                  <div class="ic-summary-card">
-                     <div class="ic-summary-left">
-                        <div class="ic-summary-icon ic-icon-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                        <div class="ic-summary-body">
-                           <div class="ic-summary-lbl">Risk Indicator</div>
-                           <div class="ic-summary-val ic-val-red">No Major Breaches</div>
-                           <div class="ic-summary-desc">Your platform is secure</div>
-                        </div>
+
+                  <!-- Card 2 -->
+                  <div class="ic-summary-card" style="background: var(--nav-bg, #fff); border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 140px; padding: 18px; position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                     <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px;">
+                        <div class="ic-summary-icon ic-icon-green" style="width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; background: rgba(16,185,129,0.08); color: #10b981;"><i class="fa-solid fa-shield-halved"></i></div>
+                        <div class="ic-summary-lbl" style="font-weight: 600; font-size: 12px; margin: 0; color: var(--text-secondary, #64748b);">System Health</div>
                      </div>
-                     <canvas class="ic-sparkline" id="ic-spark-risk" width="100" height="36"></canvas>
+                     <div style="z-index: 2; width: 100%;">
+                        <div class="ic-summary-val ic-val-green" style="font-size: 18px; font-weight: 800; margin-bottom: 2px; color: #10b981;">99.9% Operational</div>
+                        <div class="ic-summary-desc" style="font-size: 11px; margin: 0; color: var(--text-tertiary, #94a3b8);">All systems running smoothly</div>
+                     </div>
+                     <div style="position: absolute; bottom: 0; right: 0; left: 0; height: 50px; pointer-events: none; z-index: 1;">
+                        <canvas id="ic-spark-health" style="width: 100%; height: 100%; display: block;"></canvas>
+                     </div>
                   </div>
+
+                  <!-- Card 3 -->
+                  <div class="ic-summary-card" style="background: var(--nav-bg, #fff); border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 140px; padding: 18px; position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                     <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px;">
+                        <div class="ic-summary-icon ic-icon-red" style="width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; background: rgba(239,68,68,0.08); color: #ef4444;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="ic-summary-lbl" style="font-weight: 600; font-size: 12px; margin: 0; color: var(--text-secondary, #64748b);">Risk Indicator</div>
+                     </div>
+                     <div style="z-index: 2; width: 100%;">
+                        <div class="ic-summary-val ic-val-red" style="font-size: 18px; font-weight: 800; margin-bottom: 2px; color: #ef4444;">No Major Breaches</div>
+                        <div class="ic-summary-desc" style="font-size: 11px; margin: 0; color: var(--text-tertiary, #94a3b8);">Your platform is secure</div>
+                     </div>
+                     <div style="position: absolute; bottom: 0; right: 0; left: 0; height: 50px; pointer-events: none; z-index: 1;">
+                        <canvas id="ic-spark-risk" style="width: 100%; height: 100%; display: block;"></canvas>
+                     </div>
+                  </div>
+
                </div>
 
             </section>
@@ -1794,11 +1803,11 @@
                         </div>
                         <h3 class="rpt-card-title">Exams Summary</h3>
                         <p class="rpt-card-desc">Success rates, difficult questions,<br>and timeline analysis.</p>
-                        <button class="rpt-gen-btn" onclick="generateReport('EXAMS')">Generate Report</button>
-                        <button class="rpt-exp-btn" onclick="exportReport('EXAMS','CSV')">
+                        <button class="rpt-gen-btn" onclick="window.showReportConfirm('generate','EXAMS',null)">Generate Report</button>
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','EXAMS','CSV')">
                            <i class="fa-regular fa-file-lines"></i> Export CSV
                         </button>
-                        <button class="rpt-exp-btn" onclick="exportReport('EXAMS','PDF')">
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','EXAMS','PDF')">
                            <i class="fa-regular fa-file-pdf"></i> Export PDF
                         </button>
                      </div>
@@ -1810,11 +1819,11 @@
                         </div>
                         <h3 class="rpt-card-title">Proctoring Forensic</h3>
                         <p class="rpt-card-desc">Risk aggregation, violation logs,<br>and cheating trends.</p>
-                        <button class="rpt-gen-btn" onclick="generateReport('PROCTOR')">Generate Report</button>
-                        <button class="rpt-exp-btn" onclick="exportReport('PROCTOR','CSV')">
+                        <button class="rpt-gen-btn" onclick="window.showReportConfirm('generate','PROCTOR',null)">Generate Report</button>
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','PROCTOR','CSV')">
                            <i class="fa-regular fa-file-lines"></i> Export CSV
                         </button>
-                        <button class="rpt-exp-btn" onclick="exportReport('PROCTOR','PDF')">
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','PROCTOR','PDF')">
                            <i class="fa-regular fa-file-pdf"></i> Export PDF
                         </button>
                      </div>
@@ -1826,11 +1835,11 @@
                         </div>
                         <h3 class="rpt-card-title">Student Performance</h3>
                         <p class="rpt-card-desc">Individual ranking, percentage<br>distribution, attempts.</p>
-                        <button class="rpt-gen-btn" onclick="generateReport('PERF')">Generate Report</button>
-                        <button class="rpt-exp-btn" onclick="exportReport('PERF','CSV')">
+                        <button class="rpt-gen-btn" onclick="window.showReportConfirm('generate','PERF',null)">Generate Report</button>
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','PERF','CSV')">
                            <i class="fa-regular fa-file-lines"></i> Export CSV
                         </button>
-                        <button class="rpt-exp-btn" onclick="exportReport('PERF','PDF')">
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','PERF','PDF')">
                            <i class="fa-regular fa-file-pdf"></i> Export PDF
                         </button>
                      </div>
@@ -1842,11 +1851,11 @@
                         </div>
                         <h3 class="rpt-card-title">Certificates Log</h3>
                         <p class="rpt-card-desc">Issuance count, verification status,<br>revokes and history.</p>
-                        <button class="rpt-gen-btn" onclick="generateReport('CERTS')">Generate Report</button>
-                        <button class="rpt-exp-btn" onclick="exportReport('CERTS','CSV')">
+                        <button class="rpt-gen-btn" onclick="window.showReportConfirm('generate','CERTS',null)">Generate Report</button>
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','CERTS','CSV')">
                            <i class="fa-regular fa-file-lines"></i> Export CSV
                         </button>
-                        <button class="rpt-exp-btn" onclick="exportReport('CERTS','PDF')">
+                        <button class="rpt-exp-btn" onclick="window.showReportConfirm('export','CERTS','PDF')">
                            <i class="fa-regular fa-file-pdf"></i> Export PDF
                         </button>
                      </div>
@@ -1938,6 +1947,14 @@
                      </div>
                   </div>
                   <div class="report-detail-body" id="reportDetailBody"></div>
+                  <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:12px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border-subtle)">
+                     <button class="btn btn-ghost btn-sm" onclick="window.showReportConfirm('export', window.activeDetailReportType, 'CSV')" style="display:flex; align-items:center; gap:6px; border:1px solid var(--border-subtle); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600; background:transparent; color:var(--text-primary)">
+                        <i class="fa-solid fa-file-csv" style="color:var(--accent-blue)"></i> Export CSV
+                     </button>
+                     <button class="btn btn-primary btn-sm" onclick="window.showReportConfirm('export', window.activeDetailReportType, 'PDF')" style="display:flex; align-items:center; gap:6px; background:linear-gradient(135deg, #6366f1, #a855f7); border:none; color:#fff; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600;">
+                        <i class="fa-solid fa-file-pdf"></i> Export PDF
+                     </button>
+                  </div>
                </div>
             </div>
 
@@ -2614,7 +2631,15 @@
             </div>
             <button class="btn-close" onclick="closeAttemptDrawer()">×</button>
          </div>
+         
+         <!-- Loading State -->
+         <div id="drawerLoadingState" style="display:none; padding:48px 24px; text-align:center; color:var(--text-tertiary)">
+            <i class="fa-solid fa-circle-notch fa-spin" style="font-size:28px; color:var(--accent-blue); margin-bottom:16px; display:block; margin-left:auto; margin-right:auto;"></i>
+            <div style="font-size:13px; font-weight:600">Loading attempt intelligence...</div>
+         </div>
+
          <div class="drawer-content" id="drawerBody">
+            <!-- Section: Student Info -->
             <div class="drawer-section">
                <div class="user-intel-card" style="display:flex; align-items:center; gap:12px; margin-bottom:16px">
                   <img id="drawerStudentAvatar" src="https://ui-avatars.com/api/?name=S+D" alt="Avatar"
@@ -2625,11 +2650,34 @@
                   </div>
                </div>
             </div>
+
+            <!-- Section: Exam Info -->
             <div class="drawer-section">
-               <div
-                  style="font-size:11px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; margin-bottom:12px">
-                  AI Risk Profiling</div>
-               <div class="risk-meter-wrap">
+               <div style="font-size:11px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; margin-bottom:12px">Exam Details</div>
+               <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px">
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">Exam Title</span>
+                     <strong id="drawerExamTitle" style="color:var(--text-primary)">-</strong>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">Start Time</span>
+                     <span id="drawerStartTime" style="color:var(--text-primary); font-size:12.5px">-</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">End Time</span>
+                     <span id="drawerEndTime" style="color:var(--text-primary); font-size:12.5px">-</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">Duration</span>
+                     <span id="drawerDuration" style="color:var(--text-primary)">-</span>
+                  </div>
+               </div>
+            </div>
+
+            <!-- Section: AI Risk Profiling -->
+            <div class="drawer-section">
+               <div style="font-size:11px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; margin-bottom:12px">AI Risk Profiling</div>
+               <div class="risk-meter-wrap" style="margin-bottom:16px">
                   <div style="display:flex; justify-content:space-between; margin-bottom:8px">
                      <span style="font-size:12px; font-weight:700">Cheating Probability</span>
                      <span id="drawerCheatScore" style="font-weight:800; color:var(--accent-pink)">0%</span>
@@ -2640,6 +2688,65 @@
                         style="width:0; background:var(--accent-pink); height:100%; transition:0.4s"></div>
                   </div>
                </div>
+               
+               <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px">
+                  <div style="background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.1); border-radius:10px; padding:10px; text-align:center">
+                     <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase">Tab Switches</div>
+                     <div id="drawerTabSwitches" style="font-size:20px; font-weight:800; color:#ef4444; margin-top:4px">0</div>
+                  </div>
+                  <div style="background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.1); border-radius:10px; padding:10px; text-align:center">
+                     <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase">Fullscreen Escapes</div>
+                     <div id="drawerFullscreen" style="font-size:20px; font-weight:800; color:#f59e0b; margin-top:4px">0</div>
+                  </div>
+               </div>
+
+               <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:10px; padding:10px; font-size:12.5px; line-height:1.4">
+                  <span style="font-weight:700; color:var(--text-secondary); display:block; margin-bottom:4px">AI Remarks:</span>
+                  <span id="drawerAIRemarks" style="color:var(--text-primary)">-</span>
+               </div>
+            </div>
+
+            <!-- Section: Device & Environment -->
+            <div class="drawer-section" style="margin-bottom:0">
+               <div style="font-size:11px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; margin-bottom:12px">Device & Environment</div>
+               <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px">
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">IP Address</span>
+                     <span id="drawerIP" style="color:var(--text-primary); font-family:'JetBrains Mono'; font-size:12px">-</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">Operating System</span>
+                     <span id="drawerDevice" style="color:var(--text-primary)">-</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px">
+                     <span style="color:var(--text-secondary)">Browser Info</span>
+                     <span id="drawerBrowser" style="color:var(--text-primary)">-</span>
+                  </div>
+               </div>
+            </div>
+         </div>
+      </div>
+   </div>
+
+   <!-- REPORT CONFIRMATION MODAL -->
+   <div id="reportConfirmModal" class="modal-overlay" onclick="if(event.target===this)window.closeReportConfirm()" aria-hidden="true">
+      <div onclick="event.stopPropagation()" style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:20px; padding:0; overflow:hidden; max-width:430px; width:90%; box-shadow:0 24px 60px rgba(0,0,0,0.18); position:relative;">
+         <div style="padding:24px 24px 0; display:flex; align-items:flex-start; gap:14px;">
+            <div id="reportConfirmIcon" style="width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; background:rgba(99,102,241,0.1); flex-shrink:0;">📋</div>
+            <div style="flex:1;">
+               <h2 id="reportConfirmTitle" style="font-size:17px; font-weight:700; margin:0 0 4px; color:var(--text-primary);">Confirm Action</h2>
+               <p id="reportConfirmSubtitle" style="font-size:12px; color:var(--text-tertiary); margin:0;">This will compile and export your live data.</p>
+            </div>
+            <button onclick="closeReportConfirm()" style="background:none; border:none; cursor:pointer; font-size:20px; color:var(--text-secondary); line-height:1; padding:0;">&times;</button>
+         </div>
+         <div style="padding:16px 24px 24px;">
+            <div id="reportConfirmBody" style="background:var(--bg-tertiary); border-radius:12px; padding:14px 16px; margin-bottom:20px; font-size:13px; color:var(--text-secondary); line-height:1.7; border:1px solid var(--border-subtle);"></div>
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+               <button onclick="closeReportConfirm()" style="padding:10px 20px; border-radius:10px; border:1px solid var(--border-subtle); background:transparent; color:var(--text-primary); font-weight:600; cursor:pointer; font-size:13px;">Cancel</button>
+               <button id="reportConfirmProceedBtn" onclick="reportConfirmProceed()" style="padding:10px 22px; border-radius:10px; border:none; background:linear-gradient(135deg,#6366f1,#a855f7); color:#fff; font-weight:700; cursor:pointer; font-size:13px; display:flex; align-items:center; gap:8px;">
+                  <i id="reportConfirmBtnIcon" class="fa-solid fa-download"></i>
+                  <span id="reportConfirmBtnLabel">Proceed</span>
+               </button>
             </div>
          </div>
       </div>
@@ -2697,22 +2804,27 @@
          <div id="certVerifyStatus" style="font-size:72px; margin-bottom:20px; min-height:80px"></div>
          <h2 class="modal-title" id="certVerifyTitle" style="margin-bottom:12px"></h2>
          <p id="certVerifyDesc"
-            style="color:var(--text-secondary); margin-bottom:32px; font-size:14px; line-height:1.6"></p>
-         <button class="btn btn-ghost" style="width:100%" onclick="closeModal('certVerifyModal')">Close Panel</button>
+         </div>
+         <div class="modal-body" style="text-align:center">
+            <div id="pmEvidenceContent"
+               style="background:var(--bg-tertiary); border-radius:12px; min-height:400px; display:flex; align-items:center; justify-content:center">
+               <span style="color:var(--text-tertiary)">Processing forensic audit...</span>
+            </div>
+         </div>
       </div>
    </div>
-
-   <!-- Modal Container End -->
-
    <!-- Dependencies -->
    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
    <script src="../assets/core/js/theme.js"></script>
    <script src="../assets/core/js/api.js"></script>
    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
-  <script src="../assets/pages/admin/js/dashboard.js?v=20260715c"></script>
-  <script src="../assets/pages/admin/js/admin-live.js?v=20260717a"></script>
+  <script src="../assets/pages/admin/js/dashboard.js?v=20260831b"></script>
+  <script src="../assets/pages/admin/js/admin-live.js?v=20260831a"></script>
    <script src="../assets/pages/admin/js/notifications.js?v=20240406100"></script>
 </body>
 
 </html>
+
+
+

@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    ADMIN DASHBOARD â€” Professional SaaS UI
    ============================================================ */
 
@@ -11020,6 +11020,7 @@ button:hover,
     align-items: center;
     gap: 12px;
     min-width: 0;
+    flex: 1;
 }
 .ic-summary-icon {
     width: 36px;
@@ -11037,6 +11038,7 @@ button:hover,
 
 .ic-summary-body {
     min-width: 0;
+    flex: 1;
 }
 .ic-summary-lbl {
     font-size: 11px;
@@ -11048,18 +11050,12 @@ button:hover,
     font-weight: 800;
     color: var(--text-primary, #0f172a);
     margin-bottom: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 .ic-summary-val.ic-val-green { color: #10b981; }
 .ic-summary-val.ic-val-red { color: #ef4444; }
 .ic-summary-desc {
     font-size: 11px;
     color: var(--text-tertiary, #94a3b8);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 .ic-sparkline {
     width: 100px;

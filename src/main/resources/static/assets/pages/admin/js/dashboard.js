@@ -659,6 +659,18 @@ window.AdminDashboard = {
                     this.renderAdminProfile?.();
                 }
 
+                if (targetId === 'attempts-section') {
+                    if (typeof window.refreshAttempts === 'function') {
+                        window.refreshAttempts();
+                    } else if (typeof window.updateAttemptStats === 'function') {
+                        window.updateAttemptStats();
+                    }
+                }
+
+                if (targetId === 'proctoring-section' && typeof window.refreshProctoring === 'function') {
+                    window.refreshProctoring();
+                }
+
                 // Keep each admin section opening from the top in both page-scroll and panel-scroll modes.
                 resetAdminScrollPosition();
 
@@ -2526,46 +2538,69 @@ if (document.getElementById('studentSearchInput')) {
 }
 
 window.openViewStudent = function (btn, id) {
-    const s = window.studentsData.find(x => x.id === id);
-    if (!s) return;
+    // Use loose equality to handle string/number id mismatch from onclick attributes
+    const cached = (window.studentsData || []).find(x => x.id == id);
+    if (!cached) { console.warn('openViewStudent: no student found for id', id); return; }
 
-    // UI Loading state (300ms per USER requirement)
+    // Helper to nicely format ISO date strings
+    const fmtDate = (raw) => {
+        if (!raw || raw === 'Never' || raw === 'N/A') return 'Never';
+        const d = new Date(raw);
+        if (isNaN(d)) return raw;
+        return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+
+    // Populate modal from a data object (cached or fetched)
+    const populateModal = (data) => {
+        document.getElementById('vs-name').textContent = data.name || cached.name;
+        document.getElementById('vs-email').textContent = data.email || cached.email;
+        document.getElementById('vs-id').textContent = data.id || cached.id;
+        document.getElementById('vs-last-login').textContent = fmtDate(data.lastLogin);
+        document.getElementById('vs-initial').textContent = (data.name || cached.name).charAt(0).toUpperCase();
+
+        const statusEl = document.getElementById('vs-status');
+        const isActive = (data.status || cached.status || '').toLowerCase() === 'active'
+            || data.enabled === true;
+        statusEl.className = 'dot ' + (isActive ? 'g' : 'r');
+        statusEl.textContent = isActive ? 'Active' : 'Disabled';
+
+        document.getElementById('vs-attempted').textContent = data.examsAttempted ?? 0;
+        document.getElementById('vs-avg-score').textContent = (data.avgScore ?? 0) + '%';
+        document.getElementById('vs-pass-rate').textContent = (data.passRate ?? 0) + '%';
+        document.getElementById('vs-highest').textContent = (data.highestScore ?? 0) + '%';
+        document.getElementById('vs-lowest').textContent = (data.lowestScore ?? 0) + '%';
+
+        openModal('viewStudentModal');
+    };
+
+    // Show spinner on button while fetching
+    let originalText = '';
     if (btn) {
-        const originalText = btn.innerHTML;
+        originalText = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = `<span class="btn-spinner"></span>`;
-
-        setTimeout(() => {
-            // Populate Modal
-            document.getElementById('vs-name').textContent = s.name;
-            document.getElementById('vs-email').textContent = s.email;
-            document.getElementById('vs-id').textContent = s.id;
-            document.getElementById('vs-last-login').textContent = s.lastLogin || 'Never';
-
-            const statusEl = document.getElementById('vs-status');
-            statusEl.className = 'dot ' + (s.status === 'Active' ? 'g' : 'r');
-            statusEl.textContent = s.status;
-
-            document.getElementById('vs-attempted').textContent = s.examsAttempted || 0;
-            document.getElementById('vs-avg-score').textContent = (s.avgScore || 0) + '%';
-            document.getElementById('vs-pass-rate').textContent = (s.passRate || 0) + '%';
-            document.getElementById('vs-highest').textContent = (s.highestScore || 0) + '%';
-            document.getElementById('vs-lowest').textContent = (s.lowestScore || 0) + '%';
-
-            document.getElementById('vs-initial').textContent = s.name.charAt(0).toUpperCase();
-
-            openModal('viewStudentModal');
-
-            // Restore button
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-        }, 300);
     }
+
+    // Fetch real profile data from the backend
+    API.get(`/api/admin/students/${id}/profile`)
+        .then(profile => {
+            populateModal(profile || cached);
+        })
+        .catch(err => {
+            console.warn('openViewStudent: API failed, using cached data', err);
+            populateModal(cached);
+        })
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        });
 };
 
 window.toggleStudentStatus = function (btn, id) {
     handleActionBtn(btn, btn.textContent, 'Processing...', 'Done', () => {
-        const s = window.studentsData.find(x => x.id === id);
+        const s = (window.studentsData || []).find(x => x.id == id);
         if (s) s.status = s.status === 'Active' ? 'Disabled' : 'Active';
         setTimeout(() => window.renderGlobalStudents(), 1000);
         return true;
@@ -2691,8 +2726,9 @@ window.closeDeleteConfirmModal = function () {
     closeModal('deleteConfirmModal');
 };
 window.openViewTeacher = function (id) {
-    const t = window.teachersData.find(x => x.id === id);
-    if (!t) return;
+    // Use loose equality to handle string/number id mismatch from onclick attributes
+    const t = (window.teachersData || []).find(x => x.id == id);
+    if (!t) { console.warn('openViewTeacher: no teacher found for id', id); return; }
 
     window.currentViewingTeacherId = id;
     document.getElementById('vt-name').textContent = t.fullName;
@@ -2713,7 +2749,7 @@ window.openViewTeacher = function (id) {
 };
 
 window.openTeacherActivity = async function (id) {
-    const fallback = (window.teachersData || []).find(x => x.id === id);
+    const fallback = (window.teachersData || []).find(x => x.id == id);
     const modal = document.getElementById('teacherActivityModal');
     if (!modal) return;
 
@@ -2991,6 +3027,54 @@ window.toggleAIInsights = function () {
     const isCollapsed = container.style.maxHeight === '200px' || !container.style.maxHeight;
     container.style.maxHeight = isCollapsed ? '1000px' : '200px';
     if (btn) btn.textContent = isCollapsed ? 'Collapse' : 'Expand';
+};
+
+window.drawSparkline = function(canvasId, color, dataPoints) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    
+    // Crisp resizing logic matching parent layout size
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width || 100;
+    canvas.height = rect.height || 36;
+
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!dataPoints || dataPoints.length < 2) return;
+
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const dx = w / (dataPoints.length - 1);
+    const max = Math.max(...dataPoints);
+    const min = Math.min(...dataPoints);
+    const range = max - min || 1;
+
+    dataPoints.forEach((val, i) => {
+        const x = i * dx;
+        const y = h - 4 - ((val - min) / range) * (h - 8);
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, color + '22');
+    grad.addColorStop(1, color + '00');
+    ctx.fillStyle = grad;
+    ctx.fill();
 };
 
 window.drawDonutChart = function(canvasId, values, colors) {
@@ -3359,7 +3443,7 @@ window.refreshAttempts = async function () {
 
 window.updateAttemptStats = function () {
     const data = window.attemptsData;
-    const completed = data.filter(a => a.status === 'COMPLETED');
+    const completed = data.filter(a => a.status === 'COMPLETED' || a.status === 'EVALUATED');
     const stats = {
         total: data.length,
         active: data.filter(a => a.status === 'STARTED').length,
@@ -3526,7 +3610,7 @@ window.renderAttemptsTable = function () {
                 </div>
             </td>
             <td style="font-weight:700; font-size:13px; color:var(--text-primary, #0f172a);">${att.score !== undefined && att.score !== null ? att.score : '—'}</td>
-            <td style="font-weight:700; font-size:13px; color:var(--text-primary, #0f172a);">${att.percentage !== undefined && att.percentage !== null ? att.percentage + '%' : '—'}</td>
+            <td style="font-weight:700; font-size:13px; color:var(--text-primary, #0f172a);">${att.percentage !== undefined && att.percentage !== null ? Number(att.percentage).toFixed(2) + '%' : '—'}</td>
             <td><span class="att-risk-pill ${riskPill}">${riskLabel}</span></td>
             <td class="att-time-cell">${att.startTime || '—'}</td>
             <td class="att-date-cell">${actDate}</td>
@@ -3878,6 +3962,16 @@ window.openPMSummary = function (id) {
         <div class="pm-audit-row"><span class="pm-audit-label">Suspicious</span><span class="pm-status-badge pm-status-suspicious">YES</span></div>
         <div class="pm-audit-row"><span class="pm-audit-label">Flagged</span><span class="pm-audit-val">${item.status === 'FLAGGED' ? 'YES' : 'NO'}</span></div>
         <div class="pm-audit-row"><span class="pm-audit-label">Cancelled</span><span class="pm-audit-val">${item.status === 'CANCELLED' ? 'YES' : 'NO'}</span></div>
+        ${item.registrationProofUrl ? `
+        <div class="pm-audit-row" style="flex-direction:column; align-items:flex-start; gap:8px;">
+            <span class="pm-audit-label">Registration Proof</span>
+            <img src="/api/files/view?path=${encodeURIComponent(item.registrationProofUrl)}" style="max-width:100%; border-radius:4px; border:1px solid var(--border-subtle); max-height: 200px;">
+        </div>` : ''}
+        ${item.attemptProofUrl ? `
+        <div class="pm-audit-row" style="flex-direction:column; align-items:flex-start; gap:8px;">
+            <span class="pm-audit-label">Attempt Start Proof</span>
+            <img src="/api/files/view?path=${encodeURIComponent(item.attemptProofUrl)}" style="max-width:100%; border-radius:4px; border:1px solid var(--border-subtle); max-height: 200px;">
+        </div>` : ''}
         <button class="btn btn-primary" style="width:100%; margin-top:16px" onclick="closeModal('pmSummaryModal')">Close Analysis</button>
     `;
 
@@ -4542,8 +4636,15 @@ window.initLeaderboardEngine = function () {
     // Fill Selects
     const examSelect = document.getElementById('lbFilterExam');
     if (examSelect) {
-        const examSet = new Set(window.allLeaderboard.map(c => c.exam));
-        examSelect.innerHTML = '<option value="all">Any Exam</option>' + Array.from(examSet).map(e => `<option value="${e}">${e}</option>`).join('');
+        const examSet = new Set(window.allLeaderboard.map(c => c.exam).filter(e => e && e !== 'Global'));
+        examSelect.innerHTML = '<option value="all">Any Exam</option>' +
+            Array.from(examSet).map(e => {
+                // Try to get the exam title from window.examsData if available
+                const examObj = Array.isArray(window.examsData) ? window.examsData.find(x => x.examCode === e || x.id === e) : null;
+                const label = examObj ? examObj.title : e;
+                return `<option value="${e}">${label}</option>`;
+            }).join('');
+        examSelect.value = 'all';
     }
     const deptSelect = document.getElementById('lbFilterDept');
     if (deptSelect) {
@@ -4622,35 +4723,43 @@ window.renderLBSection = function () {
     if (!list || !podiumCont) return;
 
     if (window.lbLoading) {
-        list.innerHTML = Array.from({ length: 8 }).map(() => `<tr><td colspan="9"><div class="skeleton" style="height:45px; width:100%; border-radius:8px; margin:4px 0; background:var(--border-subtle); animation:skeletonPulse 1.5s infinite"></div></td></tr>`).join('');
+        list.innerHTML = Array.from({ length: 8 }).map(() => `<tr><td colspan="6"><div class="skeleton" style="height:45px; width:100%; border-radius:8px; margin:4px 0; background:var(--border-subtle); animation:skeletonPulse 1.5s infinite"></div></td></tr>`).join('');
         podiumCont.innerHTML = '<div class="skeleton" style="width:100%; height:300px; border-radius:20px; background:var(--border-subtle); animation:skeletonPulse 1.5s infinite"></div>';
         return;
     }
 
-    // Stats
-    const scores = window.filteredLB.map(c => c.score);
     const total = window.filteredLB.length;
-    const highest = total ? Math.max(...scores) : 0;
-    const lowest = total ? Math.min(...scores) : 0;
-    const avg = total ? (scores.reduce((a, b) => a + b, 0) / total).toFixed(1) : 0;
-    const passCount = window.filteredLB.filter(c => c.status === 'PASS').length;
-    const passPct = total ? ((passCount / total) * 100).toFixed(1) : 0;
-    const topScore = window.allLeaderboard[0]?.score || 0;
+    const sortedByPercentage = [...window.filteredLB].sort((a, b) => b.percentage - a.percentage || b.score - a.score);
+    const top = sortedByPercentage[0] || null;
+    const avg = total ? (sortedByPercentage.reduce((a, b) => a + b.percentage, 0) / total).toFixed(1) : "0.0";
 
     const animStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    animStat('lb-stat-total', total);
-    animStat('lb-stat-highest', highest);
-    animStat('lb-stat-avg', avg + '%');
-    animStat('lb-stat-top', topScore);
-    animStat('lb-stat-lowest', lowest);
-    animStat('lb-stat-pass', passPct + '%');
+    const animHint = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
-    // Podium
+    animStat('lb-stat-total', total.toLocaleString());
+    animHint('lb-stat-total-hint', window.lbMode === 'exam' ? 'Exam cohort active' : 'Global cohort active');
+
+    const bottom = sortedByPercentage[sortedByPercentage.length - 1] || null;
+    const passCount = window.filteredLB.filter(c => c.percentage >= 60).length;
+    const passRate = total ? ((passCount / total) * 100).toFixed(1) : '0.0';
+
+    animStat('lb-stat-highest', top ? `${top.percentage.toFixed(1)}%` : '--');
+    animHint('lb-stat-highest-hint', top ? `Student ID: ${top.id} (${top.name})` : 'Student ID: -');
+
+    animStat('lb-stat-avg', `${avg}%`);
+    animHint('lb-stat-avg-hint', 'Average across current filter');
+
+    animStat('lb-stat-top', top ? Number(top.score).toFixed(1) : '--');
+    animStat('lb-stat-lowest', bottom ? `${bottom.percentage.toFixed(1)}%` : '--');
+    animStat('lb-stat-pass', total ? `${passRate}%` : '--');
+    // Podium (Physical order: Rank 2 on Left, Rank 1 in Center, Rank 3 on Right)
     const top3 = [...window.allLeaderboard].slice(0, 3);
     podiumCont.innerHTML = '';
 
-    // We want physical order: [Rank 2, Rank 1, Rank 3] to match the Podium visual 
-    const podiumOrder = [1, 0, 2]; // indices in top3
+    const podiumOrder = [1, 0, 2]; // indices in top3 (Silver, Gold, Bronze)
+    
+    // Helper to get initials
+    const getInitials = (n) => (n || 'Student').split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
 
     podiumOrder.forEach(idx => {
         const c = top3[idx];
@@ -4658,20 +4767,57 @@ window.renderLBSection = function () {
 
         const rank = idx + 1;
         let rankClass = 'first';
-        let medal = '🥇';
-        if (rank === 2) { rankClass = 'second'; medal = '🥈'; }
-        if (rank === 3) { rankClass = 'third'; medal = '🥉'; }
+        let badgeText = 'TOP PERFORMER';
+        let badgeStyle = 'background: #d97706; color: #fff;';
+        let containerStyle = 'order: 2; height: 320px; border: 2px solid rgba(245, 158, 11, 0.6); box-shadow: 0 18px 38px rgba(245, 158, 11, 0.14);';
+        let avatarBg = 'linear-gradient(135deg, #fbbf24, #d97706)';
+        let scoreBgStyle = 'background: rgba(245, 158, 11, 0.08); color: #d97706;';
+        let rankBadgeBg = '#d97706';
+
+        if (rank === 2) {
+            rankClass = 'second';
+            badgeText = 'EXCELLENT';
+            badgeStyle = 'background: rgba(148, 163, 184, 0.15); color: #475569;';
+            containerStyle = 'order: 1; height: 280px; border: 1px solid rgba(148, 163, 184, 0.4); box-shadow: 0 12px 28px rgba(148, 163, 184, 0.06);';
+            avatarBg = 'linear-gradient(135deg, #cbd5e1, #64748b)';
+            scoreBgStyle = 'background: rgba(148, 163, 184, 0.1); color: #475569;';
+            rankBadgeBg = '#64748b';
+        } else if (rank === 3) {
+            rankClass = 'third';
+            badgeText = 'GREAT';
+            badgeStyle = 'background: rgba(194, 65, 12, 0.15); color: #c2410c;';
+            containerStyle = 'order: 3; height: 260px; border: 1px solid rgba(194, 65, 12, 0.3); box-shadow: 0 12px 28px rgba(194, 65, 12, 0.05);';
+            avatarBg = 'linear-gradient(135deg, #fed7aa, #c2410c)';
+            scoreBgStyle = 'background: rgba(194, 65, 12, 0.08); color: #c2410c;';
+            rankBadgeBg = '#c2410c';
+        }
 
         const card = document.createElement('div');
         card.className = `podium-card ${rankClass}`;
+        card.style = `
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 24px 16px;
+            text-align: center;
+            position: relative;
+            width: 210px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s ease;
+            ${containerStyle}
+        `;
+
         card.innerHTML = `
-            <div class="rank-badge-podium">${medal}</div>
-            <img src="${c.avatar}" class="podium-avatar">
-            <h3 style="margin-bottom:2px; font-size:16px; color:var(--text-primary)">${c.name}</h3>
-            <div style="font-size:10px; color:var(--text-tertiary); margin-bottom:10px">ID: ${c.id}</div>
-            <div style="font-size:32px; font-weight:900; color:var(--text-primary); line-height:1">${c.score}</div>
-            <div style="font-size:12px; font-weight:700; color:var(--accent-blue)">${c.percentage}%</div>
-            <div class="status-badge green-badge" style="margin-top:12px; font-size:9px; padding:2px 8px">TOP ${rank}</div>
+            <div class="rank-badge-podium" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; background: ${rankBadgeBg}; color: #fff; font-size: 13px; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 10px rgba(0,0,0,0.15);">${rank}</div>
+            <div class="podium-avatar-initials" style="width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #fff; background: ${avatarBg}; margin-bottom: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1);">${getInitials(c.name)}</div>
+            <h3 style="margin-bottom: 2px; font-size: 15px; font-weight: 700; color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; height: 38px; line-height: 1.3; align-items: center; justify-content: center; display: flex; width: 100%;">${c.name}</h3>
+            <div style="font-size: 11px; color: var(--text-tertiary); margin-bottom: 14px;">ID: ${c.id}</div>
+            <div style="padding: 6px 16px; border-radius: 12px; font-size: 22px; font-weight: 800; line-height: 1; margin-bottom: 12px; ${scoreBgStyle}">${c.percentage.toFixed(1)}%<div style="font-size: 9px; font-weight: 600; text-transform: uppercase; margin-top: 2px; letter-spacing: 0.05em; opacity: 0.85;">Score</div></div>
+            <div class="status-badge" style="font-size: 9px; padding: 4px 10px; border-radius: 20px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; ${badgeStyle}">${badgeText}</div>
         `;
         podiumCont.appendChild(card);
     });
@@ -4694,35 +4840,50 @@ window.renderLBSection = function () {
     if (nextBtn) nextBtn.disabled = window.lbPage >= maxPage;
 
     list.innerHTML = items.map((c, i) => {
-        let rankCol = `<span class="rank-text" style="color:var(--text-tertiary)">#${c.rank}</span>`;
-        if (c.rank === 1) rankCol = `<span class="rank-text first-rank">#1</span>`;
-        else if (c.rank === 2) rankCol = `<span class="rank-text second-rank">#2</span>`;
-        else if (c.rank === 3) rankCol = `<span class="rank-text third-rank">#3</span>`;
+        let rankCol = `<span class="rank-text" style="font-weight: 800; color: var(--text-tertiary)">#${c.rank}</span>`;
+        if (c.rank === 1) rankCol = `<span class="rank-text" style="font-weight: 800; color: #2563eb">#1 🥇</span>`;
+        else if (c.rank === 2) rankCol = `<span class="rank-text" style="font-weight: 800; color: #6b7280">#2 🥈</span>`;
+        else if (c.rank === 3) rankCol = `<span class="rank-text" style="font-weight: 800; color: #b45309">#3 🥉</span>`;
+
+        let performanceBadge = 'GOOD';
+        let performanceTone = 'rgba(107, 114, 128, 0.1)';
+        let performanceText = '#4b5563';
+        if (c.percentage >= 90) { performanceBadge = 'TOP PERFORMER'; performanceTone = '#2563eb'; performanceText = '#fff'; }
+        else if (c.percentage >= 75) { performanceBadge = 'EXCELLENT'; performanceTone = 'rgba(139, 92, 246, 0.1)'; performanceText = '#7c3aed'; }
+        else if (c.percentage >= 60) { performanceBadge = 'GREAT'; performanceTone = 'rgba(6, 182, 212, 0.1)'; performanceText = '#0891b2'; }
+
+        const resultColor = c.status === 'PASS' ? '#10b981' : '#ef4444';
+        const resultBg = c.status === 'PASS' ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)';
 
         return `
-            <tr class="${c.rank <= 3 ? 'top-rank-row' : ''}">
-                <td>${rankCol}</td>
-                <td>
-                    <div class="student-cell">
-                        <img src="${c.avatar}" class="cert-avatar" style="width:30px; height:30px">
-                        <div class="student-info">
-                            <span style="font-weight:700; color:var(--text-primary); font-size:13px">${c.name}</span>
-                            <span class="student-sub" style="font-size:10px">${c.exam}</span>
+            <tr>
+                <td style="vertical-align: middle;">${rankCol}</td>
+                <td style="vertical-align: middle;">
+                    <div class="student-cell" style="display: flex; align-items: center; gap: 12px;">
+                        <span class="avatar-initials" style="width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #4f46e5, #06b6d4); flex-shrink:0;">${getInitials(c.name)}</span>
+                        <span style="font-weight: 700; color: var(--text-primary); font-size: 13.5px">${c.name}</span>
+                    </div>
+                </td>
+                <td style="font-family: monospace; font-size: 12px; color: var(--text-secondary); vertical-align: middle;">${c.id}</td>
+                <td style="font-size: 12.5px; color: var(--text-secondary); vertical-align: middle;">${c.dept || 'N/A'}</td>
+                <td style="font-family: monospace; font-weight: 700; font-size: 13px; text-align: center; vertical-align: middle;">${Number(c.score).toFixed(1)}</td>
+                <td style="font-weight: 800; color: #2563eb; text-align: center; vertical-align: middle;">
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+                        <span>${c.percentage.toFixed(2)}%</span>
+                        <div style="width:60px; height:4px; background:rgba(0,0,0,0.06); border-radius:2px; overflow:hidden;">
+                            <div style="width:${Math.min(c.percentage,100)}%; height:100%; background:#2563eb; border-radius:2px;"></div>
                         </div>
                     </div>
                 </td>
-                <td style="font-family:'JetBrains Mono'; font-size:11px; color:var(--text-tertiary)">${c.id}</td>
-                <td style="font-size:12px">${c.dept}</td>
-                <td style="font-weight:800; text-align:center; color:var(--text-primary)">${c.score}</td>
-                <td style="font-weight:800; color:var(--accent-blue); text-align:center">${c.percentage}%</td>
-                <td style="text-align:center">${c.attempts}</td>
-                <td style="text-align:center"><span class="status-badge ${c.status === 'PASS' ? 'green-badge' : 'red-badge'}" style="font-size:10px">${c.status}</span></td>
-                <td style="text-align:right">
-                    <div class="action-wrap">
+                <td style="text-align: center; font-weight: 700; vertical-align: middle;">${c.attempts || 1}</td>
+                <td style="text-align: center; vertical-align: middle;">
+                    <span style="font-size: 10px; padding: 3px 8px; border-radius: 12px; font-weight: 700; background: ${resultBg}; color: ${resultColor};">${c.status || 'N/A'}</span>
+                </td>
+                <td style="text-align: right; vertical-align: middle;">
+                    <div class="action-wrap" style="display: flex; gap: 6px; justify-content: flex-end;">
                         <button class="btn btn-ghost btn-xs cert-icon-btn" onclick="window.viewLBProfile('${c.id}')" title="Profile"><i class="fa-solid fa-user"></i></button>
                         <button class="btn btn-ghost btn-xs cert-icon-btn" onclick="window.viewLBAttempts('${c.id}')" title="History"><i class="fa-solid fa-clock-rotate-left"></i></button>
                         <button class="btn btn-ghost btn-xs cert-icon-btn" onclick="window.viewLBAnalytics('${c.id}')" title="Stats"><i class="fa-solid fa-chart-simple"></i></button>
-                        <button class="btn btn-primary btn-xs cert-icon-btn" onclick="window.downloadLBCert('${c.id}')" title="Cert"><i class="fa-solid fa-download"></i></button>
                     </div>
                 </td>
             </tr>
@@ -5562,6 +5723,7 @@ window.renderLBSection = function () {
     };
 
     window.openReportDetail = function (item) {
+        window.activeDetailReportType = item.type;
         const modal = document.getElementById('reportDetailModal');
         if (!modal) return;
         const titleEl = document.getElementById('reportDetailTitle');
@@ -5703,7 +5865,7 @@ window.renderLBSection = function () {
                 </td>
                 <td class="rpt-td" style="text-align:center;">
                     <div class="rpt-action-wrap">
-                        <button class="rpt-dl-btn" title="Download" onclick="exportReport('${item.type || 'EXAMS'}','CSV')">
+                        <button class="rpt-dl-btn" title="Download" onclick="window.showReportConfirm('download','${item.type || 'EXAMS'}','CSV')">
                             <i class="fa-solid fa-download"></i>
                         </button>
                         <button class="rpt-more-btn" title="More options" onclick="openReportDetailByIndex(${start + idx})">
@@ -5739,36 +5901,127 @@ window.renderLBSection = function () {
 
     window.exportReport = function (type, format) {
         const meta = reportTypeMeta(type);
-        const history = getReportHistoryRows().filter((item) => String(item.type || '').toUpperCase() === String(type || '').toUpperCase());
-        const source = history.length ? history : [{
-            id: `report-${Date.now()}`,
-            name: `${meta.label} Report`,
-            type,
-            by: 'System',
-            date: new Date().toISOString(),
-            action: 'Open',
-            summary: meta.summary,
-            notes: meta.notes
-        }];
         const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-        if (String(format).toUpperCase() === 'CSV') {
-            const rows = [
-                ['Report Name', 'Type', 'By', 'Date', 'Summary', 'Notes'],
-                ...source.map((item) => [
-                    item.name || '',
-                    reportTypeLabel(item.type),
-                    item.by || 'System',
-                    formatReportDate(item.date),
-                    item.summary || item.caption || meta.summary,
-                    item.notes || meta.notes
-                ])
+        
+        let headers = [];
+        let rows = [];
+        let pdfLines = [];
+        
+        const normType = String(type || '').toUpperCase();
+        
+        if (normType === 'EXAMS') {
+            const data = Array.isArray(window.examsData) ? window.examsData : [];
+            headers = ['Exam Code', 'Title', 'Subject', 'Creator', 'Duration (Mins)', 'Status', 'Active Attempts'];
+            rows = data.map(e => [
+                e.examCode || e.id || '',
+                e.title || '',
+                e.subject || '',
+                e.creator || '',
+                e.duration || 0,
+                e.status || '',
+                e.liveActiveAttempts || 0
+            ]);
+            pdfLines = [
+                `Type: Exams Summary Report`,
+                `Generated from: Live Admin Dashboard`,
+                `Total Exams Tracked: ${data.length}`,
+                '',
+                'Exam Lists:',
+                ...data.slice(0, 15).map((e, index) => `${index + 1}. [${e.examCode || e.id}] ${e.title} | Sub: ${e.subject || 'N/A'} | Dur: ${e.duration}m | Status: ${e.status}`)
             ];
-            downloadCsv(`admin-${String(type || 'report').toLowerCase()}-${stamp}.csv`, rows);
-            window.showToast?.(`${meta.label} CSV downloaded`, 'success');
-            return;
-        }
-        if (String(format).toUpperCase() === 'PDF') {
-            const lines = [
+        } else if (normType === 'PROCTOR') {
+            const data = Array.isArray(window.attemptsData) ? window.attemptsData : [];
+            headers = ['Attempt ID', 'Student Name', 'Exam Title', 'Tab Switches', 'Fullscreen Violations', 'Cheating Score', 'Risk Level', 'IP Address', 'Browser', 'Device'];
+            rows = data.map(a => [
+                a.id || '',
+                a.studentName || '',
+                a.examTitle || '',
+                a.tabSwitches || 0,
+                a.fullscreenViolations || 0,
+                (a.cheatingScore || 0) + '%',
+                a.riskLevel || 'LOW',
+                a.ip || '',
+                a.browser || '',
+                a.device || ''
+            ]);
+            pdfLines = [
+                `Type: Proctoring Forensic Report`,
+                `Generated from: Live Proctoring Monitor`,
+                `Total Exam Attempts Logged: ${data.length}`,
+                `High Risk Sessions: ${data.filter(a => (a.cheatingScore || 0) > 60).length}`,
+                '',
+                'Recent Violation logs:',
+                ...data.slice(0, 15).map((a, index) => `${index + 1}. Student: ${a.studentName} | Exam: ${a.examTitle} | Tab Switches: ${a.tabSwitches} | Risk: ${a.riskLevel} (${a.cheatingScore}%)`)
+            ];
+        } else if (normType === 'PERF') {
+            const data = Array.isArray(window.allLeaderboard) ? window.allLeaderboard : [];
+            headers = ['Rank', 'Student ID', 'Student Name', 'Department', 'Score', 'Percentage', 'Attempts', 'Result'];
+            rows = data.map(c => [
+                c.rank || 0,
+                c.id || '',
+                c.name || '',
+                c.dept || '',
+                Number(c.score).toFixed(1),
+                Number(c.percentage).toFixed(2) + '%',
+                c.attempts || 1,
+                c.status || 'N/A'
+            ]);
+            pdfLines = [
+                `Type: Student Performance Leaderboard`,
+                `Generated from: Platform Leaderboard Service`,
+                `Total Participants: ${data.length}`,
+                `Avg Percentage Score: ${data.length ? (data.reduce((acc, curr) => acc + (curr.percentage || 0), 0) / data.length).toFixed(2) + '%' : '0.0%'}`,
+                '',
+                'Top Performance Rankings:',
+                ...data.slice(0, 15).map((c, index) => `${index + 1}. Rank #${c.rank} | ${c.name} (ID: ${c.id}) | Score: ${c.score} (${c.percentage}%) | Result: ${c.status}`)
+            ];
+        } else if (normType === 'CERTS') {
+            const data = Array.isArray(window.allCertificates) ? window.allCertificates : [];
+            headers = ['Certificate ID', 'Student Name', 'Exam Title', 'Exam Code', 'College', 'Department', 'Roll Number', 'Score', 'Grade', 'Issued Date', 'Status'];
+            rows = data.map(c => [
+                c.id || '',
+                c.name || '',
+                c.exam || '',
+                c.examCode || '',
+                c.college || '',
+                c.dept || '',
+                c.roll || '',
+                c.score || 0,
+                c.grade || '',
+                c.date || '',
+                c.active ? 'Verified' : 'Revoked'
+            ]);
+            pdfLines = [
+                `Type: Certificates Log Report`,
+                `Generated from: Certificate Verification Registry`,
+                `Total Certificates Issued: ${data.length}`,
+                `Active Verified: ${data.filter(c => c.active).length} | Revoked: ${data.filter(c => !c.active).length}`,
+                '',
+                'Recent Certificate Registry Entries:',
+                ...data.slice(0, 15).map((c, index) => `${index + 1}. [ID: ${c.id}] Name: ${c.name} | Exam: ${c.exam} | Issued: ${c.date} | Status: ${c.active ? 'Verified' : 'Revoked'}`)
+            ];
+        } else {
+            const history = getReportHistoryRows().filter((item) => String(item.type || '').toUpperCase() === String(type || '').toUpperCase());
+            const source = history.length ? history : [{
+                id: `report-${Date.now()}`,
+                name: `${meta.label} Report`,
+                type,
+                by: 'System',
+                date: new Date().toISOString(),
+                action: 'Open',
+                summary: meta.summary,
+                notes: meta.notes
+            }];
+            headers = ['Report Name', 'Type', 'By', 'Date', 'Summary', 'Notes'];
+            rows = source.map((item) => [
+                item.name || '',
+                reportTypeLabel(item.type),
+                item.by || 'System',
+                formatReportDate(item.date),
+                item.summary || item.caption || meta.summary,
+                item.notes || meta.notes
+            ]);
+            pdfLines = [
                 `Type: ${meta.label}`,
                 `Generated from: live admin dashboard data`,
                 `Tracked history items: ${history.length}`,
@@ -5777,12 +6030,128 @@ window.renderLBSection = function () {
                 'Recent entries:',
                 ...source.slice(0, 12).map((item, index) => `${index + 1}. ${item.name || 'Report'} | ${reportTypeLabel(item.type)} | ${item.by || 'System'} | ${formatReportDate(item.date)}`)
             ];
-            downloadPdf(`admin-${String(type || 'report').toLowerCase()}-${stamp}.pdf`, `${meta.label} Report`, lines);
+        }
+
+        if (String(format).toUpperCase() === 'CSV') {
+            const csvRows = [headers, ...rows];
+            downloadCsv(`admin-${String(type || 'report').toLowerCase()}-${stamp}.csv`, csvRows);
+            window.showToast?.(`${meta.label} CSV downloaded`, 'success');
+            return;
+        }
+        if (String(format).toUpperCase() === 'PDF') {
+            downloadPdf(`admin-${String(type || 'report').toLowerCase()}-${stamp}.pdf`, `${meta.label} Report`, pdfLines);
             window.showToast?.(`${meta.label} PDF downloaded`, 'success');
             return;
         }
         window.showToast?.(`Exporting ${type} as ${format}...`, 'info');
     };
+
+    // ── REPORT CONFIRMATION MODAL CONTROLLER ──────────────────────────────────
+    window._reportConfirmPending = null; // holds { action, type, format }
+
+    const reportDataCount = (normType) => {
+        if (normType === 'EXAMS')   return (window.examsData   || []).length;
+        if (normType === 'PROCTOR') return (window.attemptsData || []).length;
+        if (normType === 'PERF')    return (window.allLeaderboard || []).length;
+        if (normType === 'CERTS')   return (window.allCertificates || []).length;
+        return 0;
+    };
+
+    const reportIcons = { EXAMS: '📝', PROCTOR: '🛡️', PERF: '🏆', CERTS: '🎓' };
+
+    window.showReportConfirm = function (action, type, format) {
+        const normType = String(type || '').toUpperCase();
+        const meta = reportTypeMeta(normType);
+        const count = reportDataCount(normType);
+        const modal = document.getElementById('reportConfirmModal');
+        const icon  = document.getElementById('reportConfirmIcon');
+        const titleEl = document.getElementById('reportConfirmTitle');
+        const subtitleEl = document.getElementById('reportConfirmSubtitle');
+        const bodyEl = document.getElementById('reportConfirmBody');
+        const btnLabel = document.getElementById('reportConfirmBtnLabel');
+        const btnIcon  = document.getElementById('reportConfirmBtnIcon');
+        if (!modal) return;
+
+        window._reportConfirmPending = { action, type: normType, format };
+
+        // Populate modal content
+        const fmt = String(format || 'CSV').toUpperCase();
+        if (icon) icon.textContent = reportIcons[normType] || '📋';
+        if (titleEl) {
+            if (action === 'generate') titleEl.textContent = `Generate ${meta.label} Report`;
+            else if (action === 'export') titleEl.textContent = `Export ${meta.label} as ${fmt}`;
+            else titleEl.textContent = `Download ${meta.label} Report`;
+        }
+        if (subtitleEl) subtitleEl.textContent = `This will compile and export live data from the platform.`;
+        if (bodyEl) {
+            const rows = [
+                { label: 'Report Type', value: meta.label },
+                { label: 'Format', value: action === 'generate' ? 'In-Page Preview' : fmt },
+                { label: 'Records to Export', value: `${count} rows` },
+                { label: 'Source', value: 'Live Admin Dashboard Data' },
+            ];
+            bodyEl.innerHTML = rows.map(r =>
+                `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--border-subtle);">
+                    <span style="color:var(--text-tertiary); font-weight:500;">${r.label}</span>
+                    <span style="color:var(--text-primary); font-weight:700;">${r.value}</span>
+                </div>`
+            ).join('') + `<p style="margin:10px 0 0; font-size:12px; color:var(--text-tertiary);">Click <strong>Proceed</strong> to continue with the action.</p>`;
+        }
+        if (btnLabel) {
+            if (action === 'generate') btnLabel.textContent = 'Generate';
+            else if (action === 'export') btnLabel.textContent = `Export ${fmt}`;
+            else btnLabel.textContent = 'Download CSV';
+        }
+        if (btnIcon) {
+            btnIcon.className = action === 'generate' ? 'fa-solid fa-wand-magic-sparkles' : 'fa-solid fa-download';
+        }
+
+        modal.classList.add('open', 'active');
+        modal.setAttribute('aria-hidden', 'false');
+    };
+
+    window.closeReportConfirm = function () {
+        const modal = document.getElementById('reportConfirmModal');
+        if (modal) { modal.classList.remove('open', 'active'); modal.setAttribute('aria-hidden', 'true'); }
+        window._reportConfirmPending = null;
+    };
+
+    window.reportConfirmProceed = function () {
+        const modal = document.getElementById('reportConfirmModal');
+        if (modal) { modal.style.display = 'none'; modal.setAttribute('aria-hidden', 'true'); }
+        const pending = window._reportConfirmPending;
+        if (!pending) return;
+        window._reportConfirmPending = null;
+
+        const { action, type, format } = pending;
+
+        if (action === 'generate') {
+            // Run the actual generate logic inline (same as original generateReport)
+            const snapshot = buildReportSnapshot();
+            const meta = reportTypeMeta(type);
+            const label = meta.label;
+            const row = {
+                id: `report-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                name: `${label} Report`,
+                type,
+                by: 'System',
+                date: new Date().toISOString(),
+                action: 'Open',
+                summary: `${label} report generated from live admin data.`,
+                notes: `Generated against ${meta.metric.caption || 'current dashboard metrics'}.`
+            };
+            window.allReports = [row, ...snapshot.history, ...window.allReports].slice(0, 60);
+            window.showToast?.(`${type} report generated from live admin data`, 'success');
+            window.renderReports?.();
+            window.openReportDetail?.(row);
+        } else {
+            // Run the actual export logic
+            window._doExportReport(type, format || 'CSV');
+        }
+    };
+
+    // Capture original exportReport for use in reportConfirmProceed
+    window._doExportReport = window.exportReport;
 
     /* ─── NOTIFICATIONS ─── */
     window.allNotifs = window.allNotifs || [];
@@ -5902,3 +6271,26 @@ window.renderNotifications = function (filter) {
     if (typeof originalRender === 'function') originalRender(filter);
     window.updateNotifBadges();
 };
+
+window.lbMode = 'global';
+window.switchLBMode = function (mode) {
+    window.lbMode = mode;
+    const btns = document.querySelectorAll('#lbModeToggle .segmented-btn');
+    btns.forEach(btn => btn.classList.toggle('active', btn.dataset.lbMode === mode));
+    
+    const examSelect = document.getElementById('lbFilterExam');
+    if (examSelect) {
+        if (mode === 'exam') {
+            examSelect.style.display = 'inline-block';
+            examSelect.classList.remove('hidden');
+        } else {
+            examSelect.style.display = 'none';
+            examSelect.classList.add('hidden');
+        }
+    }
+    
+    // Fetch data using the updated engine in admin-live.js
+    const activeExam = examSelect ? examSelect.value : '';
+    window.initLeaderboardEngine?.(mode, activeExam);
+};
+

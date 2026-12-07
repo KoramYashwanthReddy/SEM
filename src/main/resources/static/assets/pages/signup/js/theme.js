@@ -3,18 +3,15 @@ const Theme = (() => {
   const root = document.documentElement;
 
   function setTheme(theme) {
-    root.setAttribute('data-theme', theme);
-    buttons.forEach(btn => btn.classList.toggle('active', btn.dataset.theme === theme));
-    localStorage.setItem('sem-theme', theme);
+    root.setAttribute('data-theme', 'light');
+    buttons.forEach(btn => btn.classList.toggle('active', btn.dataset.theme === 'light'));
+    localStorage.setItem('sem-theme', 'light');
   }
 
   function init() {
-    const stored = localStorage.getItem('sem-theme');
-    const theme = stored || 'dark';
-    setTheme(theme);
-
+    setTheme('light');
     buttons.forEach(btn => {
-      btn.addEventListener('click', () => setTheme(btn.dataset.theme));
+      btn.style.display = 'none';
     });
   }
 

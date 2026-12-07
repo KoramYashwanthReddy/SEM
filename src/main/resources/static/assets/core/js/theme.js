@@ -20,9 +20,7 @@ const ThemeController = (() => {
   ];
 
   function shouldForceLight() {
-    const path = window.location.pathname.toLowerCase();
-    if (path === '/' || path === '' || path.endsWith('/')) return true;
-    return forceLightPages.some(page => path.includes(page.toLowerCase()));
+    return true;
   }
 
   function getSystemTheme() {

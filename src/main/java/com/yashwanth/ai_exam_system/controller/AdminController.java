@@ -96,6 +96,12 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getTeacherActivity(userId));
     }
 
+    @GetMapping("/students/{studentId}/profile")
+    public ResponseEntity<Map<String, Object>> getStudentProfile(
+            @PathVariable Long studentId) {
+        return ResponseEntity.ok(adminService.getStudentProfile(studentId));
+    }
+
     @GetMapping("/teachers/unique-check")
     public ResponseEntity<Map<String, Object>> checkTeacherUniqueFields(
             @RequestParam(value = "email", required = false) String email,

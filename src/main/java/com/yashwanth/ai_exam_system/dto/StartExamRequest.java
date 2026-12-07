@@ -11,25 +11,21 @@ public class StartExamRequest {
     private String examCode;
 
     // ================= NEW PRODUCTION FIELDS =================
-
     private String attemptMode; // PRACTICE / REAL
     private Boolean shuffleQuestions;
     private Boolean shuffleOptions;
-
     private Integer startFromQuestion; // resume support
-
     private String deviceType;
     private String browser;
     private String ipAddress;
     private String timezone;
-
     private Boolean autoSubmit;
     private String language;
+    private String imageData;
 
     public StartExamRequest() {}
 
     // ================= GETTERS =================
-
     public Long getStudentId() {
         return studentId;
     }
@@ -78,8 +74,11 @@ public class StartExamRequest {
         return language;
     }
 
-    // ================= SETTERS =================
+    public String getImageData() {
+        return imageData;
+    }
 
+    // ================= SETTERS =================
     public void setStudentId(Long studentId) {
         this.studentId = studentId;
     }
@@ -126,5 +125,9 @@ public class StartExamRequest {
 
     public void setLanguage(String language) {
         this.language = language;
+    }
+
+    public void setImageData(String imageData) {
+        this.imageData = imageData;
     }
 }

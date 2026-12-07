@@ -23,6 +23,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.yashwanth.ai_exam_system.service.FileStorageService;
+import com.yashwanth.ai_exam_system.config.FileStorageProperties;
+
 import com.yashwanth.ai_exam_system.dto.QuestionResponse;
 import com.yashwanth.ai_exam_system.dto.SaveAnswerRequest;
 import com.yashwanth.ai_exam_system.entity.Exam;
@@ -66,6 +69,8 @@ public class StudentExamController {
     private final Phase2VerificationService phase2VerificationService;
     private final CertificateService certificateService;
     private final ExamQuestionSelectionService questionSelectionService;
+    private final FileStorageService fileStorageService;
+    private final FileStorageProperties fileStorageProperties;
 
     public StudentExamController(
             ExamAttemptRepository examAttemptRepository,
@@ -79,7 +84,9 @@ public class StudentExamController {
             EmailNotificationOrchestrator emailNotificationOrchestrator,
             Phase2VerificationService phase2VerificationService,
             CertificateService certificateService,
-            ExamQuestionSelectionService questionSelectionService) {
+            ExamQuestionSelectionService questionSelectionService,
+            FileStorageService fileStorageService,
+            FileStorageProperties fileStorageProperties) {
 
         this.examAttemptRepository = examAttemptRepository;
         this.questionRepository = questionRepository;
@@ -93,6 +100,8 @@ public class StudentExamController {
         this.phase2VerificationService = phase2VerificationService;
         this.certificateService = certificateService;
         this.questionSelectionService = questionSelectionService;
+        this.fileStorageService = fileStorageService;
+        this.fileStorageProperties = fileStorageProperties;
     }
 
     // ================= START EXAM =================
@@ -101,6 +110,7 @@ public class StudentExamController {
     public ResponseEntity<Map<String, Object>> startExam(
             @PathVariable String examCode,
             @PathVariable Long studentId,
+            @RequestBody(required = false) Map<String, Object> requestBody,
             Authentication auth) {
 
         Long authenticatedStudentId = getAuthenticatedStudentId(auth);
@@ -111,7 +121,26 @@ public class StudentExamController {
                 .findActiveAttempt(studentId, examCode, AttemptStatus.STARTED)
                 .map(ExamAttempt::isActive)
                 .orElse(false);
+
+        String attemptProofUrl = null;
+        if (requestBody != null && requestBody.get("imageData") != null) {
+            String base64Data = String.valueOf(requestBody.get("imageData"));
+            try {
+                attemptProofUrl = fileStorageService.saveBase64Image(base64Data, fileStorageProperties.getSnapshotPath());
+            } catch (Exception e) {
+                System.err.println("Failed to save attempt proof image: " + e.getMessage());
+            }
+        }
+
         ExamAttempt attempt = examAttemptService.startExam(studentId, examCode);
+        if (attemptProofUrl != null) {
+            attempt.setAttemptProofUrl(attemptProofUrl);
+        }
+        examRegistrationRepository.findByStudentIdAndExamCodeAndActiveTrue(studentId, examCode).ifPresent(reg -> {
+            attempt.setRegistrationProofUrl(reg.getRegistrationProofUrl());
+        });
+        examAttemptRepository.save(attempt);
+
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         Exam exam = examRepository.findByExamCode(examCode)
@@ -125,6 +154,7 @@ public class StudentExamController {
     @PostMapping("/start/{examCode}")
     public ResponseEntity<Map<String, Object>> startExamForAuthenticatedStudent(
             @PathVariable String examCode,
+            @RequestBody(required = false) Map<String, Object> requestBody,
             Authentication auth) {
 
         Long studentId = getAuthenticatedStudentId(auth);
@@ -132,14 +162,38 @@ public class StudentExamController {
                 .findActiveAttempt(studentId, examCode, AttemptStatus.STARTED)
                 .map(ExamAttempt::isActive)
                 .orElse(false);
+
+        String attemptProofUrl = null;
+        if (requestBody != null && requestBody.get("imageData") != null) {
+            String base64Data = String.valueOf(requestBody.get("imageData"));
+            try {
+                attemptProofUrl = fileStorageService.saveBase64Image(base64Data, fileStorageProperties.getSnapshotPath());
+            } catch (Exception e) {
+                System.err.println("Failed to save attempt proof image: " + e.getMessage());
+            }
+        }
+
         ExamAttempt attempt = examAttemptService.startExam(studentId, examCode);
+        if (attemptProofUrl != null) {
+            attempt.setAttemptProofUrl(attemptProofUrl);
+        }
+        examRegistrationRepository.findByStudentIdAndExamCodeAndActiveTrue(studentId, examCode).ifPresent(reg -> {
+            attempt.setRegistrationProofUrl(reg.getRegistrationProofUrl());
+        });
+        examAttemptRepository.save(attempt);
+
+        User student = userRepository.findById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         Exam exam = examRepository.findByExamCode(examCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Exam not found"));
         return ResponseEntity.ok(toAttemptResponse(attempt, exam, resumed));
     }
 
     @PostMapping("/register/{examCode}")
-    public ResponseEntity<?> registerExam(@PathVariable String examCode, Authentication auth) {
+    public ResponseEntity<?> registerExam(
+            @PathVariable String examCode,
+            @RequestBody(required = false) Map<String, String> requestBody,
+            Authentication auth) {
         Long studentId = getAuthenticatedStudentId(auth);
         Exam exam = examRepository.findByExamCode(examCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Exam not found"));
@@ -166,6 +220,16 @@ public class StudentExamController {
             throw new ForbiddenException("Exam window is closed");
         }
 
+        String registrationProofUrl = null;
+        if (requestBody != null && requestBody.containsKey("imageData")) {
+            String base64Data = requestBody.get("imageData");
+            try {
+                registrationProofUrl = fileStorageService.saveBase64Image(base64Data, fileStorageProperties.getSnapshotPath());
+            } catch (Exception e) {
+                System.err.println("Failed to save registration proof image: " + e.getMessage());
+            }
+        }
+
         ExamRegistration registration = new ExamRegistration();
         registration.setStudentId(studentId);
         registration.setExamId(exam.getId());
@@ -175,6 +239,7 @@ public class StudentExamController {
         registration.setRegistrationPhase("PHASE1");
         registration.setPhase2Verified(false);
         registration.setRegisteredAt(LocalDateTime.now());
+        registration.setRegistrationProofUrl(registrationProofUrl);
         examRegistrationRepository.save(registration);
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
@@ -245,6 +310,22 @@ public class StudentExamController {
         User student = userRepository.findById(registeredStudentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         emailNotificationOrchestrator.notifyStudentRegistered(student, exam, "PHASE2");
+
+        Long registrationId = response.get("registrationId") instanceof Number
+                ? ((Number) response.get("registrationId")).longValue()
+                : null;
+        if (registrationId != null && verificationData.containsKey("imageData")) {
+            String base64Data = String.valueOf(verificationData.get("imageData"));
+            try {
+                String path = fileStorageService.saveBase64Image(base64Data, fileStorageProperties.getSnapshotPath());
+                examRegistrationRepository.findById(registrationId).ifPresent(reg -> {
+                    reg.setRegistrationProofUrl(path);
+                    examRegistrationRepository.save(reg);
+                });
+            } catch (Exception e) {
+                System.err.println("Failed to save Phase 2 registration proof image: " + e.getMessage());
+            }
+        }
 
         if (exam.getStartTime() != null) {
             response.put("examStartsAt", exam.getStartTime());

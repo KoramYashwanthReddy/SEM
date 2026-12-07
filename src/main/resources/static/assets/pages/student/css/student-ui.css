@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    STUDENT UI - Enterprise Dashboard Shell
    ============================================================ */
 
@@ -16444,7 +16444,7 @@ body.student-page .side-nav .nav-link.active .nav-icon {
 /* Help & Support Redesign Styles */
 .support-tabs-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-top: 20px;
 }
@@ -21588,4 +21588,1338 @@ html[data-theme="dark"] .cert-exam-title { color: #cbd5e1; }
   padding: 4px 10px !important;
   font-size: 11px !important;
   border: none !important;
+}
+
+/* ============================================================
+   COLLAPSED SIDEBAR FIXES
+   ============================================================ */
+body.student-page .sidebar.collapsed .brand-title-group {
+  display: none !important;
+}
+
+body.student-page .sidebar {
+  overflow: hidden !important;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* ============================================================
+   TOP NAVIGATION SEARCH REDESIGN & ALIGNMENT
+   ============================================================ */
+body.student-page .search-wrap.top-search {
+  width: min(500px, 100%) !important;
+  height: 42px !important;
+  border-radius: 99px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-sm) !important;
+  padding: 0 16px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+body.student-page .search-wrap.top-search:focus-within {
+  border-color: var(--accent-blue) !important;
+  box-shadow: 0 0 0 3px var(--glow-blue) !important;
+}
+
+body.student-page .search-wrap.top-search input {
+  color: var(--text-primary) !important;
+  padding-left: 10px !important;
+  font-size: 14px !important;
+}
+
+body.student-page .search-wrap.top-search input::placeholder {
+  color: var(--text-tertiary) !important;
+  opacity: 0.8 !important;
+}
+
+body.student-page .top-search-shell {
+  width: min(500px, 100%) !important;
+  position: relative !important;
+}
+
+body.student-page .top-search-results {
+  position: absolute !important;
+  top: calc(100% + 8px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 220 !important;
+  max-height: min(420px, 70vh) !important;
+  overflow-y: auto !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 14px !important;
+  background: var(--bg-card) !important;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.12) !important;
+  padding: 6px !important;
+}
+
+body.student-page .top-search-result {
+  width: 100% !important;
+  min-height: 56px !important;
+  display: grid !important;
+  grid-template-columns: 36px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 12px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  padding: 8px 12px !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: background 0.15s ease !important;
+}
+
+body.student-page .top-search-result:hover,
+body.student-page .top-search-result:focus-visible {
+  outline: none !important;
+  background: var(--bg-secondary) !important;
+}
+
+body.student-page .top-search-result-icon {
+  width: 36px !important;
+  height: 36px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 10px !important;
+  background: var(--bg-tertiary) !important;
+  color: var(--accent-blue) !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+body.student-page .top-search-result-icon svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+body.student-page .top-search-result-copy {
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+body.student-page .top-search-result-copy strong {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .top-search-result-copy small {
+  font-size: 11px !important;
+  color: var(--text-tertiary) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .top-search-result-section {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.03em !important;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  background: var(--bg-tertiary) !important;
+  color: var(--text-secondary) !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .top-search-empty {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  padding: 18px !important;
+  color: var(--text-primary) !important;
+  text-align: center !important;
+}
+
+body.student-page .top-search-empty strong {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+body.student-page .top-search-empty span {
+  font-size: 12px !important;
+  color: var(--text-tertiary) !important;
+  line-height: 1.4 !important;
+}
+
+/* ============================================================
+   TOP NAV SEARCH DARK MODE OVERRIDES
+   ============================================================ */
+html[data-theme="dark"] body.student-page .top-search-results {
+  background: #09090b !important;
+  border-color: #27272a !important;
+}
+
+html[data-theme="dark"] body.student-page .top-search-result:hover,
+html[data-theme="dark"] body.student-page .top-search-result:focus-visible {
+  background: #18181b !important;
+}
+
+html[data-theme="dark"] body.student-page .top-search-result-icon {
+  background: rgba(59, 130, 246, 0.15) !important;
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] body.student-page .top-search-result-section {
+  background: #18181b !important;
+  color: #a1a1aa !important;
+}
+
+/* ============================================================
+   DASHBOARD GRAPH REFRESH BUTTON
+   ============================================================ */
+#dashboard .dash-refresh-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 14px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #6b7280 !important;
+  background: #f8f8fb !important;
+  border: 1px solid #e8e8f0 !important;
+  border-radius: 8px !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+
+#dashboard .dash-refresh-btn:hover {
+  background: #efefef !important;
+}
+
+#dashboard .dash-refresh-btn .svg-icon {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+[data-theme="dark"] #dashboard .dash-refresh-btn {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #9ca3af !important;
+}
+
+/* ============================================================
+   SIDEBAR & TOPBAR PROFILE CARD REMOVAL & SETTINGS TRIGGER
+   ============================================================ */
+body.student-page .sidebar-footer {
+  display: none !important;
+}
+
+body.student-page .profile-dd {
+  display: none !important;
+}
+
+body.student-page .settings-trigger {
+  width: 44px !important;
+  height: 44px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 99px !important;
+  color: var(--text-primary) !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  padding: 0 !important;
+}
+
+body.student-page .settings-trigger:hover {
+  background: var(--bg-secondary) !important;
+  border-color: var(--text-tertiary) !important;
+}
+
+body.student-page .settings-trigger .svg-icon {
+  width: 20px !important;
+  height: 20px !important;
+  color: var(--text-primary) !important;
+}
+
+/* ============================================================
+   SETTINGS MODAL LAYOUT & COMPONENTS
+   ============================================================ */
+.settings-modal-backdrop {
+  z-index: 1500 !important; /* Ensure it is on top of general content overlays */
+}
+
+.settings-modal-card {
+  width: min(850px, 95vw) !important;
+  max-height: min(600px, 85vh) !important;
+  border-radius: 20px !important;
+  padding: 0 !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.25) !important;
+  overflow: hidden !important;
+  display: block !important;
+}
+
+.settings-modal-container {
+  display: flex !important;
+  height: 100% !important;
+  min-height: 500px !important;
+}
+
+/* Sidebar Inside Modal */
+.settings-modal-sidebar {
+  width: 240px !important;
+  background: var(--bg-secondary) !important;
+  border-right: 1px solid var(--border-subtle) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 24px 16px !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+.settings-sidebar-header h3 {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  margin-top: 0 !important;
+  margin-bottom: 24px !important;
+  padding-left: 12px !important;
+}
+
+.settings-sidebar-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  flex-grow: 1 !important;
+}
+
+.settings-nav-btn {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 10px 14px !important;
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 10px !important;
+  color: var(--text-secondary) !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  transition: all 0.2s ease !important;
+}
+
+.settings-nav-btn.active {
+  background: rgba(59, 130, 246, 0.08) !important;
+  color: var(--accent-blue) !important;
+  font-weight: 600 !important;
+}
+
+.settings-nav-btn:hover:not(.active) {
+  background: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+}
+
+.settings-nav-btn .svg-icon {
+  width: 16px !important;
+  height: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.settings-sidebar-footer {
+  border-top: 1px solid var(--border-subtle) !important;
+  padding-top: 16px !important;
+  margin-top: auto !important;
+}
+
+.settings-user-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.settings-avatar {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 1.5px solid var(--border-subtle) !important;
+}
+
+.settings-user-info {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1px !important;
+  min-width: 0 !important;
+}
+
+.settings-user-info strong {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.settings-user-info small {
+  font-size: 11px !important;
+  color: var(--text-tertiary) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Content Area Inside Modal */
+.settings-modal-content {
+  flex-grow: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--bg-card) !important;
+  padding: 32px !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+}
+
+.settings-content-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 24px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding-bottom: 16px !important;
+}
+
+.settings-content-header h2 {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  margin: 0 !important;
+}
+
+.settings-close-btn {
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  cursor: pointer !important;
+  transition: background 0.2s ease, color 0.2s ease !important;
+}
+
+.settings-close-btn:hover {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+}
+
+.settings-tab-panel {
+  display: none !important;
+}
+
+.settings-tab-panel.active {
+  display: block !important;
+}
+
+.settings-section h4 {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+  margin-top: 0 !important;
+  margin-bottom: 4px !important;
+}
+
+.settings-section-desc {
+  font-size: 12.5px !important;
+  color: var(--text-secondary) !important;
+  margin-top: 0 !important;
+  margin-bottom: 20px !important;
+}
+
+.settings-option-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 14px 18px !important;
+  margin-bottom: 12px !important;
+}
+
+.option-details {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  padding-right: 16px !important;
+}
+
+.option-details strong {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+}
+
+.option-details span {
+  font-size: 11.5px !important;
+  color: var(--text-secondary) !important;
+}
+
+/* Settings Modal Dark Mode Overrides */
+html[data-theme="dark"] body.student-page .settings-modal-sidebar {
+  background: #09090b !important;
+  border-color: #27272a !important;
+}
+
+html[data-theme="dark"] body.student-page .settings-modal-content {
+  background: #0c0c0e !important;
+}
+
+html[data-theme="dark"] body.student-page .settings-option-card {
+  background: #141417 !important;
+  border-color: #27272a !important;
+}
+
+html[data-theme="dark"] body.student-page .settings-nav-btn.active {
+  background: rgba(59, 130, 246, 0.12) !important;
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] body.student-page .settings-nav-btn:hover:not(.active) {
+  background: #1e1e24 !important;
+  color: #ffffff !important;
+}
+
+/* ============================================================
+   SIDEBAR BRAND LOGO REMOVAL & ALIGNMENT
+   ============================================================ */
+body.student-page .sidebar-header .brand {
+  display: flex !important;
+  align-items: center !important;
+}
+
+body.student-page .sidebar-header .brand-name {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--text-primary) !important;
+  text-transform: uppercase !important;
+}
+
+body.student-page .sidebar.collapsed .brand {
+  display: none !important;
+}
+
+body.student-page .sidebar-header {
+  height: 72px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 20px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  justify-content: space-between !important;
+}
+
+body.student-page .sidebar.collapsed .sidebar-header {
+  padding: 0 !important;
+  justify-content: center !important;
+}
+
+/* ============================================================
+   TOP NAV & SIDEBAR HEADER ALIGNMENT REDESIGN
+   ============================================================ */
+body.student-page .top-nav {
+  height: 72px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+/* Sidebar Toggle Redesign to Modern Square Button */
+body.student-page .sidebar-toggle {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+body.student-page .sidebar-toggle:hover {
+  background: var(--bg-secondary) !important;
+  border-color: var(--text-tertiary) !important;
+}
+
+body.student-page .sidebar.collapsed .sidebar-toggle {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+}
+
+/* Standardize Icon Buttons (Notifications & Settings) */
+body.student-page .notification-trigger {
+  position: relative !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important; /* Rounded square matching settings */
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  transition: all 0.2s ease !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+body.student-page .notification-trigger:hover {
+  background: var(--bg-secondary) !important;
+  border-color: var(--text-tertiary) !important;
+}
+
+body.student-page .settings-trigger {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+}
+
+/* Standardize Search Bar Height */
+body.student-page .search-wrap.top-search {
+  height: 40px !important;
+}
+
+/* ============================================================
+   TOP NAV ALIGNMENT & SPACING REDESIGN
+   ============================================================ */
+body.student-page .nav-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+/* ============================================================
+   SIDEBAR NAV LIST & LOGOUT ALIGNMENT
+   ============================================================ */
+body.student-page .side-nav {
+  flex-grow: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+  padding: 16px 20px !important;
+  gap: 6px !important;
+}
+
+body.student-page .sidebar.collapsed .side-nav {
+  padding: 16px 8px !important;
+}
+
+body.student-page #sideNav .nav-link {
+  border-radius: 12px !important;
+  gap: 12px !important;
+  padding: 10px 16px !important;
+  min-height: 44px !important;
+}
+
+body.student-page #sideNav .nav-link.active {
+  border-radius: 12px !important;
+}
+
+body.student-page .nav-link.logout {
+  margin-top: auto !important;
+  border: 1px solid rgba(239, 68, 68, 0.15) !important;
+  background: rgba(239, 68, 68, 0.02) !important;
+}
+
+body.student-page .nav-link.logout:hover {
+  background: rgba(239, 68, 68, 0.08) !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
+  color: #ef4444 !important;
+}
+
+/* ============================================================
+   CERTIFICATES MOCKUP DESIGN IMPLEMENTATION
+   ============================================================ */
+body.student-page .certificates-grid {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 20px !important;
+}
+
+body.student-page .certificate-card.new-style {
+  flex: 0 1 300px !important; /* Even smaller compact size */
+  width: 100% !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02) !important;
+  cursor: pointer !important;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease !important;
+}
+
+body.student-page .certificate-card.new-style:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.06) !important;
+  border-color: rgba(59, 130, 246, 0.25) !important;
+}
+
+body.student-page .cert-card-preview-wrapper {
+  background: #f8fafc !important;
+  padding: 24px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-card-preview-wrapper {
+  background: #09090b !important;
+}
+
+body.student-page .cert-preview-inner {
+  width: 100% !important;
+  aspect-ratio: 1.58 / 1 !important; /* Perfect standard certificate aspect ratio */
+  background: #ffffff !important;
+  border: 1px solid rgba(59, 130, 246, 0.1) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 18px 20px !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-inner {
+  background: #18181b !important;
+  border-color: #27272a !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.student-page .cert-preview-header {
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+}
+
+body.student-page .cert-preview-brand {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #10b981 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-brand {
+  color: #34d399 !important;
+}
+
+body.student-page .cert-preview-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-grow: 1 !important;
+  justify-content: center !important;
+}
+
+body.student-page .cert-preview-achievement {
+  font-size: 7px !important;
+  font-weight: 600 !important;
+  color: #71717a !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-achievement {
+  color: #a1a1aa !important;
+}
+
+body.student-page .cert-preview-certify {
+  font-size: 6.5px !important;
+  font-style: italic !important;
+  color: #a1a1aa !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-certify {
+  color: #71717a !important;
+}
+
+body.student-page .cert-preview-name {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #18181b !important;
+  border-bottom: 0.5px solid #e4e4e7 !important;
+  padding-bottom: 2px !important;
+  min-width: 120px !important;
+  text-align: center !important;
+  font-family: inherit !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-name {
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+body.student-page .cert-preview-exam {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  color: #18181b !important;
+  margin-top: 1px !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-preview-exam {
+  color: #f4f4f5 !important;
+}
+
+body.student-page .cert-preview-footer {
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  margin-top: auto !important;
+}
+
+body.student-page .cert-preview-seal {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Details Section Styling */
+body.student-page .cert-card-details {
+  padding: 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  background: var(--bg-card) !important;
+}
+
+body.student-page .cert-details-main {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-end !important;
+}
+
+body.student-page .cert-details-left {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+body.student-page .cert-status-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 3px 10px !important;
+  border-radius: 99px !important;
+  align-self: flex-start !important;
+}
+
+body.student-page .cert-status-badge.verified {
+  background: rgba(16, 185, 129, 0.08) !important;
+  color: #10b981 !important;
+}
+
+body.student-page .cert-status-badge.revoked {
+  background: rgba(239, 68, 68, 0.08) !important;
+  color: #ef4444 !important;
+}
+
+body.student-page .cert-status-badge .status-dot {
+  font-size: 6px !important;
+  vertical-align: middle !important;
+}
+
+body.student-page .cert-detail-title {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .cert-detail-id {
+  font-size: 11px !important;
+  color: var(--text-tertiary) !important;
+  font-family: monospace !important;
+  font-weight: 500 !important;
+}
+
+body.student-page .cert-details-right {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 1px !important;
+  flex-shrink: 0 !important;
+}
+
+body.student-page .cert-grade-label {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: var(--text-tertiary) !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+}
+
+body.student-page .cert-grade-value {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: #4338ca !important;
+  line-height: 1 !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-grade-value {
+  color: #818cf8 !important;
+}
+
+body.student-page .cert-card-footer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12px !important;
+  color: var(--text-secondary) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  padding-top: 12px !important;
+  margin-top: 4px !important;
+}
+
+body.student-page .cert-card-footer svg {
+  color: var(--text-tertiary) !important;
+}
+
+/* ============================================================
+   CERTIFICATE HOVER ACTIONS OVERLAY STYLE
+   ============================================================ */
+body.student-page .cert-hover-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  background: rgba(15, 23, 42, 0.42) !important;
+  backdrop-filter: blur(4px) saturate(120%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  z-index: 20 !important;
+}
+
+body.student-page .certificate-card.new-style:hover .cert-hover-overlay {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+body.student-page .cert-overlay-btn {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+  padding: 0 !important;
+}
+
+body.student-page .cert-overlay-btn:hover {
+  transform: scale(1.1) !important;
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
+}
+
+body.student-page .cert-overlay-btn.btn-download:hover {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  border-color: #10b981 !important;
+}
+
+/* Dark theme overlay modifications */
+html[data-theme="dark"] body.student-page .cert-hover-overlay {
+  background: rgba(9, 9, 11, 0.6) !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-overlay-btn {
+  background: #27272a !important;
+  color: #f4f4f5 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-overlay-btn:hover {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] body.student-page .cert-overlay-btn.btn-download:hover {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  border-color: #10b981 !important;
+}
+
+/* ============================================================
+   LEADERBOARD PODIUM CUTOFF & ALIGNMENT FIX
+   ============================================================ */
+body.student-page #leaderboard .podium-grid {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: center !important;
+  align-items: flex-end !important;
+  gap: 24px !important;
+  margin-bottom: 24px !important;
+  padding-top: 24px !important; /* Make room for overflow rank badges */
+}
+
+body.student-page #leaderboard .podium-card {
+  overflow: visible !important;
+  border-radius: 20px !important;
+}
+
+/* ============================================================
+   LEADERBOARD CONTROLS REDESIGN & STANDARD ALIGNMENT
+   ============================================================ */
+body.student-page #leaderboard .head-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex-wrap: nowrap !important; /* Keep aligned in one single row on desktop */
+}
+
+body.student-page #leaderboard .segmented-toggle {
+  height: 40px !important;
+  padding: 3px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  box-shadow: none !important;
+}
+
+body.student-page #leaderboard .segmented-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 16px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border-radius: 9px !important;
+  color: var(--text-secondary) !important;
+  background: transparent !important;
+  border: none !important;
+  transition: all 0.2s ease !important;
+}
+
+body.student-page #leaderboard .segmented-btn:hover {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+}
+
+body.student-page #leaderboard .segmented-btn.active {
+  background: var(--accent-blue) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2) !important;
+}
+
+/* Dark mode active segmented-btn styling */
+html[data-theme="dark"] body.student-page #leaderboard .segmented-btn.active {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3) !important;
+}
+
+/* Search bar styling */
+body.student-page #leaderboard .search-wrap {
+  height: 40px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  box-shadow: none !important;
+  flex: 0 1 260px !important; /* Limit width of search bar so it is compact, not huge! */
+}
+
+body.student-page #leaderboard .search-wrap:focus-within {
+  border-color: var(--accent-blue) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08) !important;
+}
+
+/* Dropdown select styling */
+body.student-page #leaderboard .inline-select {
+  height: 40px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  padding: 0 12px !important;
+  box-shadow: none !important;
+}
+
+body.student-page #leaderboard .inline-select:focus {
+  border-color: var(--accent-blue) !important;
+}
+
+/* ============================================================
+   LEADERBOARD SPACING & CLUSTERING CLEANUP
+   ============================================================ */
+body.student-page #leaderboard .section-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 20px !important;
+  margin-bottom: 32px !important; /* Spacing between header controls and KPI summary card grid */
+}
+
+body.student-page #leaderboardSummaryGrid {
+  margin-bottom: 32px !important; /* Spacing between KPI grid and Your Rank spotlight card */
+}
+
+body.student-page #yourRankCard {
+  margin-bottom: 32px !important; /* Spacing between Your Rank spotlight card and podium grid */
+}
+
+body.student-page #leaderboard .podium-grid {
+  margin-bottom: 32px !important; /* Spacing between podium grid and Rankings table card */
+}
+
+/* ============================================================
+   SUPPORT TICKETS LAYOUT & CHAT DESIGN
+   ============================================================ */
+body.student-page .tickets-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  margin-top: 14px !important;
+}
+
+body.student-page .ticket-card-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 16px 20px !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 14px !important;
+  cursor: pointer !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+body.student-page .ticket-card-row:hover {
+  border-color: var(--accent-blue) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02) !important;
+}
+
+html[data-theme="dark"] body.student-page .ticket-card-row:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15) !important;
+}
+
+body.student-page .ticket-info-block {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  flex-grow: 1 !important;
+}
+
+body.student-page .ticket-meta-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+}
+
+body.student-page .ticket-id-tag {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  font-family: monospace !important;
+  color: var(--text-tertiary) !important;
+}
+
+body.student-page .ticket-category-tag {
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--accent-blue) !important;
+}
+
+body.student-page .ticket-subject-title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  margin: 0 !important;
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .ticket-latest-message {
+  font-size: 13px !important;
+  color: var(--text-secondary) !important;
+  margin: 0 !important;
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+body.student-page .ticket-action-block {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 8px !important;
+  margin-left: 16px !important;
+  flex-shrink: 0 !important;
+}
+
+body.student-page .ticket-time-stamp {
+  font-size: 12px !important;
+  color: var(--text-tertiary) !important;
+}
+
+/* Modal Chat Design */
+body.student-page .ticket-modal-detail-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+body.student-page .ticket-modal-meta {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 16px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+body.student-page .ticket-modal-meta .meta-item {
+  font-size: 13px !important;
+  color: var(--text-secondary) !important;
+}
+
+body.student-page .ticket-modal-meta .meta-item strong {
+  color: var(--text-primary) !important;
+}
+
+body.student-page .ticket-chat-thread-container {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  max-height: 320px !important;
+  overflow-y: auto !important;
+  padding-right: 4px !important;
+}
+
+body.student-page .ticket-chat-message {
+  display: flex !important;
+  flex-direction: column !important;
+  max-width: 80% !important;
+}
+
+body.student-page .ticket-chat-message.student {
+  align-self: flex-end !important;
+  align-items: flex-end !important;
+}
+
+body.student-page .ticket-chat-message.admin {
+  align-self: flex-start !important;
+  align-items: flex-start !important;
+}
+
+body.student-page .chat-msg-header {
+  display: flex !important;
+  gap: 8px !important;
+  margin-bottom: 2px !important;
+  font-size: 11px !important;
+}
+
+body.student-page .chat-msg-bubble {
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+}
+
+body.student-page .ticket-chat-message.student .chat-msg-bubble {
+  background: var(--accent-blue) !important;
+  color: #ffffff !important;
+  border-top-right-radius: 2px !important;
+}
+
+body.student-page .ticket-chat-message.admin .chat-msg-bubble {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-top-left-radius: 2px !important;
+}
+
+body.student-page .chat-msg-bubble p {
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  line-height: 1.4 !important;
+  word-break: break-word !important;
+}
+
+body.student-page .ticket-chat-reply-form {
+  display: flex !important;
+  gap: 10px !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  padding-top: 12px !important;
+}
+
+body.student-page .ticket-resolved-notice {
+  background: rgba(16, 185, 129, 0.08) !important;
+  color: #10b981 !important;
+  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  text-align: center !important;
+  font-weight: 500 !important;
+}
+
+/* Category icons background classes */
+body.student-page .bg-circle-blue {
+  background: rgba(59, 130, 246, 0.1) !important;
+  color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] body.student-page .bg-circle-blue {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+}
+
+@media (max-width: 768px) {
+  body.student-page .support-tabs-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  body.student-page .support-tabs-grid {
+    grid-template-columns: 1fr !important;
+  }
+  body.student-page .ticket-card-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+  body.student-page .ticket-action-block {
+    margin-left: 0 !important;
+    width: 100% !important;
+    align-items: flex-start !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+  }
 }

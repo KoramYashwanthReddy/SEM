@@ -38,6 +38,9 @@ import com.yashwanth.ai_exam_system.repository.UserRepository;
 import com.yashwanth.ai_exam_system.service.ExamAttemptService;
 import com.yashwanth.ai_exam_system.service.ExamNavigationService;
 import com.yashwanth.ai_exam_system.service.ExamService;
+import com.yashwanth.ai_exam_system.service.FileStorageService;
+import com.yashwanth.ai_exam_system.config.FileStorageProperties;
+import com.yashwanth.ai_exam_system.repository.ExamRegistrationRepository;
 
 @RestController
 @RequestMapping("/api/exam")
@@ -49,6 +52,9 @@ public class ExamAttemptController {
     private final ExamRepository examRepository;
     private final ExamAttemptRepository attemptRepository;
     private final UserRepository userRepository;
+    private final FileStorageService fileStorageService;
+    private final FileStorageProperties fileStorageProperties;
+    private final ExamRegistrationRepository examRegistrationRepository;
 
     public ExamAttemptController(
             ExamAttemptService examAttemptService,
@@ -56,7 +62,10 @@ public class ExamAttemptController {
             ExamNavigationService navigationService,
             ExamRepository examRepository,
             ExamAttemptRepository attemptRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            FileStorageService fileStorageService,
+            FileStorageProperties fileStorageProperties,
+            ExamRegistrationRepository examRegistrationRepository) {
 
         this.examAttemptService = examAttemptService;
         this.examService = examService;
@@ -64,6 +73,9 @@ public class ExamAttemptController {
         this.examRepository = examRepository;
         this.attemptRepository = attemptRepository;
         this.userRepository = userRepository;
+        this.fileStorageService = fileStorageService;
+        this.fileStorageProperties = fileStorageProperties;
+        this.examRegistrationRepository = examRegistrationRepository;
     }
 
     // ✅ START EXAM
@@ -78,6 +90,32 @@ public class ExamAttemptController {
         ExamAttempt attempt = examAttemptService.startExam(
                 authenticatedStudentId,
                 request.getExamCode());
+
+        // 📸 Save attempt proof image if provided
+        if (request.getImageData() != null && !request.getImageData().isBlank()) {
+            try {
+                String proofPath = fileStorageService.saveBase64Image(
+                        request.getImageData(),
+                        fileStorageProperties.getSnapshotPath());
+                attempt.setAttemptProofUrl(proofPath);
+            } catch (Exception e) {
+                System.err.println("Failed to save attempt proof image: " + e.getMessage());
+            }
+        }
+
+        // 🔗 Copy registrationProofUrl from the ExamRegistration record
+        try {
+            examRegistrationRepository
+                    .findByStudentIdAndExamCodeAndActiveTrue(authenticatedStudentId, request.getExamCode())
+                    .ifPresent(reg -> attempt.setRegistrationProofUrl(reg.getRegistrationProofUrl()));
+        } catch (Exception e) {
+            System.err.println("Failed to retrieve registration proof url: " + e.getMessage());
+        }
+
+        // Persist the updated proof URLs
+        if (attempt.getAttemptProofUrl() != null || attempt.getRegistrationProofUrl() != null) {
+            attemptRepository.save(attempt);
+        }
 
         return ResponseEntity.ok(toAttemptResponse(attempt));
     }
